@@ -30,6 +30,8 @@ export default function Footer() {
   const legalLinks = [
     { to: '/terms', label: 'Terms of Service' },
     { to: '/privacy', label: 'Privacy Policy' },
+    { to: '/refund-policy', label: 'Cancellation & Refund Policy' },
+    { to: '/shipping-policy', label: 'Shipping & Delivery Policy' },
   ]
 
   const socialLinks = [

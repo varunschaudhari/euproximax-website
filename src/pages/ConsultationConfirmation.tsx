@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { CheckCircle2, Calendar, Clock, User, Mail, Phone, MessageCircle, ArrowLeft, XCircle } from 'lucide-react'
-import { getBookingDetails, cancelBooking, ConsultationBooking } from '../services/consultationService'
+import { FormEvent, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ArrowRight, CalendarPlus, Check, Clock, Copy, Download, ExternalLink, Video, X } from 'lucide-react'
+import { cancelBooking, ConsultationBooking, ConsultationSlot, getBookingDetails } from '../services/consultationService'
 import { useToast } from '../context/ToastContext'
+import { usePageMeta } from '../hooks/usePageMeta'
+import { formatClock, formatDay, googleCalendarUrl, icsDataUrl, IST_LABEL, slotDay, visitorTime } from '../utils/consultation'
+
+const EASE = [0.22, 1, 0.36, 1] as const
 
 export default function ConsultationConfirmation() {
   const { bookingId } = useParams<{ bookingId: string }>()
@@ -11,270 +15,396 @@ export default function ConsultationConfirmation() {
   const { showSuccess, showError } = useToast()
   const [booking, setBooking] = useState<ConsultationBooking | null>(null)
   const [loading, setLoading] = useState(true)
-  const [cancelling, setCancelling] = useState(false)
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  usePageMeta(booking?.status === 'cancelled' ? 'Booking cancelled' : 'Consultation booked')
 
   useEffect(() => {
-    if (bookingId) {
-      loadBooking()
-    }
-  }, [bookingId])
-
-  const loadBooking = async () => {
-    if (!bookingId) return
-    setLoading(true)
-    try {
-      const response = await getBookingDetails(bookingId)
-      setBooking(response.data)
-    } catch (error: any) {
-      showError(error.message || 'Unable to load booking details')
-    } finally {
+    if (!bookingId) {
       setLoading(false)
-    }
-  }
-
-  const handleCancel = async () => {
-    if (!bookingId || !booking) return
-
-    // Get email from user
-    const email = prompt('Please enter your email address to confirm cancellation:')
-    if (!email || email.trim() !== booking.userEmail) {
-      showError('Email does not match. Cancellation cancelled.')
       return
     }
-
-    setCancelling(true)
-    try {
-      await cancelBooking(bookingId, { userEmail: email })
-      showSuccess('Booking cancelled successfully')
-      navigate('/consultation')
-    } catch (error: any) {
-      showError(error.message || 'Unable to cancel booking')
-    } finally {
-      setCancelling(false)
-      setShowCancelConfirm(false)
+    let alive = true
+    setLoading(true)
+    getBookingDetails(bookingId)
+      .then((res) => alive && setBooking(res.data))
+      .catch((err) => alive && showError(err?.message || 'Unable to load booking details'))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
     }
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingId])
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-  }
-
-  const formatTime = (timeString: string) => {
-    const [hours, minutes] = timeString.split(':')
-    const hour = parseInt(hours)
-    const ampm = hour >= 12 ? 'PM' : 'AM'
-    const displayHour = hour % 12 || 12
-    return `${displayHour}:${minutes} ${ampm}`
-  }
-
-  const slot = booking?.slotId && typeof booking.slotId === 'object' ? booking.slotId : null
+  const slot = booking && typeof booking.slotId === 'object' ? (booking.slotId as ConsultationSlot) : null
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-b-4 border-blue-600 border-r-transparent"></div>
-          <p className="mt-4 text-gray-600 dark:text-slate-400">Loading booking details...</p>
+      <section className="bg-paper py-24">
+        <div className="container-custom max-w-4xl">
+          <div className="mx-auto h-16 w-16 animate-pulse rounded-full bg-paper-deep" />
+          <div className="mx-auto mt-6 h-10 w-2/3 animate-pulse rounded bg-paper-deep" />
+          <div className="mt-10 h-72 animate-pulse rounded-[1.75rem] bg-paper-deep" />
         </div>
-      </div>
+      </section>
     )
   }
 
   if (!booking || !slot) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 flex items-center justify-center">
-        <div className="text-center max-w-md mx-auto px-4">
-          <XCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100 mb-2">Booking Not Found</h2>
-          <p className="text-gray-600 dark:text-slate-400 mb-6">The booking you're looking for doesn't exist or has been removed.</p>
-          <Link
-            to="/consultation"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-            Back to Booking
+      <section className="bg-paper py-24 md:py-32">
+        <div className="container-custom max-w-xl text-center">
+          <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">Booking not found</p>
+          <h1 className="mt-4 text-4xl font-medium text-ink">We couldn’t find that booking.</h1>
+          <p className="mt-4 text-muted">The link may be incomplete, or the booking may have been removed.</p>
+          <Link to="/consultation" className="btn-primary mt-8">
+            Book a consultation <ArrowRight size={16} />
           </Link>
         </div>
-      </div>
+      </section>
     )
   }
 
+  const status = booking.status
+  const active = status === 'confirmed' || status === 'pending'
+  const firstName = booking.userName
+    .trim()
+    .replace(/^(dr|mr|mrs|ms|miss|prof)\.?\s+/i, '')
+    .split(/\s+/)[0]
+    .replace(/[.,]+$/, '')
+  const day = slotDay(slot)
+  const local = visitorTime(slot, slot.startTime)
+
+  const header =
+    status === 'cancelled'
+      ? { eyebrow: 'Booking cancelled', title: <>This booking was <em className="font-normal italic text-accent-600">cancelled.</em></>, lead: 'If you’d still like to talk, choose a new time below.' }
+      : status === 'completed'
+        ? {
+            eyebrow: 'Consultation completed',
+            title: firstName ? <>Thank you, <em className="font-normal italic text-accent-600">{firstName}.</em></> : <>Thank <em className="font-normal italic text-accent-600">you.</em></>,
+            lead: 'We hope the conversation was useful. Reach out whenever you’re ready for the next step.',
+          }
+        : {
+            eyebrow: status === 'pending' ? 'Booking received' : 'Booking confirmed',
+            title: firstName ? (
+              <>
+                You’re booked in, <em className="font-normal italic text-accent-600">{firstName}.</em>
+              </>
+            ) : (
+              <>
+                You’re <em className="font-normal italic text-accent-600">booked in.</em>
+              </>
+            ),
+            lead: `We look forward to speaking with you on ${formatDay(day)} at ${formatClock(slot.startTime)} ${IST_LABEL}${local ? ` (${local} your time)` : ''}.`,
+          }
+
+  const copyLink = async () => {
+    if (!booking.meetingLink) return
+    try {
+      await navigator.clipboard.writeText(booking.meetingLink)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      showError('Couldn’t copy the link. Please copy it manually.')
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 py-12 sm:py-16">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-3xl mx-auto">
-          {/* Success Header */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center mb-8"
+    <section className="relative overflow-hidden bg-paper">
+      <div aria-hidden className="bg-grid absolute inset-0" />
+      <div className="container-custom relative max-w-5xl py-14 md:py-20">
+        {/* Header */}
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }} className="text-center">
+          <span
+            className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ring-8 ${
+              status === 'cancelled' ? 'bg-ink/70 text-white ring-ink/10' : 'bg-accent-500 text-white ring-accent-100'
+            }`}
           >
-            <div className="inline-flex items-center justify-center w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-full mb-4">
-              <CheckCircle2 className="w-12 h-12 text-green-600 dark:text-green-400" />
-            </div>
-            <h1 className="text-4xl font-extrabold text-gray-900 dark:text-slate-100 mb-2">
-              Booking Confirmed!
-            </h1>
-            <p className="text-lg text-gray-600 dark:text-slate-400">
-              Your consultation has been successfully booked
-            </p>
-          </motion.div>
+            {status === 'cancelled' ? <X size={28} strokeWidth={2.5} /> : <Check size={30} strokeWidth={2.5} />}
+          </span>
+          <p className="eyebrow mt-8 justify-center">{header.eyebrow}</p>
+          <h1 className="mx-auto mt-4 max-w-3xl text-[2.5rem] font-medium leading-[1.05] tracking-[-0.015em] text-ink sm:text-6xl">{header.title}</h1>
+          <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">{header.lead}</p>
+        </motion.div>
 
-          {/* Booking Details Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-gray-200 dark:border-slate-700 overflow-hidden mb-6"
-          >
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5">
-              <h2 className="text-2xl font-bold text-white">Booking Details</h2>
-              <p className="text-blue-100 text-sm mt-1">Booking ID: {booking._id}</p>
-            </div>
+        {/* Details card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.1, ease: EASE }}
+          className="mt-12 overflow-hidden rounded-[1.75rem] border border-line bg-white shadow-paper"
+        >
+          <div className="grid md:grid-cols-[1.25fr_1fr]">
+            <div className="p-7 sm:p-10">
+              <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">When</p>
+              <p className={`mt-3 font-serif text-3xl font-medium leading-tight ${status === 'cancelled' ? 'text-ink/40 line-through' : 'text-ink'}`}>
+                {formatDay(day)}
+              </p>
+              <p className="mt-3 flex items-center gap-2 text-lg text-ink">
+                <Clock size={17} className="text-accent-600" />
+                {formatClock(slot.startTime)} – {formatClock(slot.endTime)} {IST_LABEL}
+              </p>
+              {local && <p className="mt-1 pl-[1.6rem] text-muted">{local} your time</p>}
+              <p className="mt-2 flex items-center gap-2 text-muted">
+                <Video size={17} className="text-accent-600" />
+                {slot.duration ? `${slot.duration} minutes · ` : ''}Google Meet video call
+              </p>
 
-            <div className="p-6 space-y-6">
-              {/* Slot Information */}
-              <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 rounded-xl p-5 border border-blue-200 dark:border-blue-900">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">Consultation Schedule</h3>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3">
-                    <Calendar className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                    <div>
-                      <p className="text-sm text-gray-600 dark:text-slate-400">Date</p>
-                      <p className="font-semibold text-gray-900 dark:text-slate-100">{formatDate(slot.date)}</p>
-                    </div>
+              {active && booking.meetingLink && (
+                <div className="mt-8 border-t border-line pt-8">
+                  <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">Video call link</p>
+                  <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                    <a href={booking.meetingLink} target="_blank" rel="noopener noreferrer" className="btn-primary px-6 py-3.5">
+                      Join Google Meet <ExternalLink size={15} />
+                    </a>
+                    <button type="button" onClick={copyLink} className="btn-secondary px-6 py-3.5">
+                      {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied' : 'Copy link'}
+                    </button>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                    <div>
-                      <p className="text-sm text-gray-600 dark:text-slate-400">Time</p>
-                      <p className="font-semibold text-gray-900 dark:text-slate-100">
-                        {formatTime(slot.startTime)} - {formatTime(slot.endTime)} ({slot.duration} minutes)
-                      </p>
-                    </div>
+                  <p className="mt-3 break-all font-mono text-xs text-muted">{booking.meetingLink}</p>
+                </div>
+              )}
+
+              {active && !booking.meetingLink && (
+                <div className="mt-8 border-t border-line pt-8">
+                  <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">Video call link</p>
+                  <p className="mt-3 max-w-md leading-relaxed text-muted">
+                    Our team will add the Google Meet link to this page before your call. Bookmark this page so you can find it
+                    again.
+                  </p>
+                </div>
+              )}
+
+              {active && (
+                <div className="mt-8 border-t border-line pt-8">
+                  <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">Add to your calendar</p>
+                  <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium">
+                    <a
+                      href={googleCalendarUrl(slot, booking.meetingLink)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-primary underline-offset-4 hover:underline"
+                    >
+                      <CalendarPlus size={16} /> Google Calendar
+                    </a>
+                    <a
+                      href={icsDataUrl(slot, booking._id, booking.meetingLink)}
+                      download="euproximax-consultation.ics"
+                      className="inline-flex items-center gap-2 text-primary underline-offset-4 hover:underline"
+                    >
+                      <Download size={16} /> Apple / Outlook (.ics)
+                    </a>
                   </div>
                 </div>
-              </div>
+              )}
+            </div>
 
-              {/* User Information */}
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">Your Information</h3>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3">
-                    <User className="w-5 h-5 text-gray-500 dark:text-slate-400" />
-                    <div>
-                      <p className="text-sm text-gray-600 dark:text-slate-400">Name</p>
-                      <p className="font-medium text-gray-900 dark:text-slate-100">{booking.userName}</p>
-                    </div>
+            <div className="border-t border-line bg-paper/50 p-7 sm:p-10 md:border-l md:border-t-0">
+              <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">Your details</p>
+              <dl className="mt-5 space-y-4 text-sm">
+                {[
+                  ['Name', booking.userName],
+                  ['Email', booking.userEmail],
+                  ['Phone', booking.userPhone],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-muted">{k}</dt>
+                    <dd className="mt-0.5 break-words font-medium text-ink">{v}</dd>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Mail className="w-5 h-5 text-gray-500 dark:text-slate-400" />
-                    <div>
-                      <p className="text-sm text-gray-600 dark:text-slate-400">Email</p>
-                      <p className="font-medium text-gray-900 dark:text-slate-100">{booking.userEmail}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Phone className="w-5 h-5 text-gray-500 dark:text-slate-400" />
-                    <div>
-                      <p className="text-sm text-gray-600 dark:text-slate-400">Phone</p>
-                      <p className="font-medium text-gray-900 dark:text-slate-100">{booking.userPhone}</p>
-                    </div>
-                  </div>
-                  {booking.message && (
-                    <div className="flex items-start gap-3">
-                      <MessageCircle className="w-5 h-5 text-gray-500 dark:text-slate-400 mt-1" />
-                      <div>
-                        <p className="text-sm text-gray-600 dark:text-slate-400">Message</p>
-                        <p className="font-medium text-gray-900 dark:text-slate-100 whitespace-pre-wrap">{booking.message}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Status Badge */}
-              <div className="pt-4 border-t border-gray-200 dark:border-slate-700">
-                <div className="flex items-center justify-between">
+                ))}
+                {booking.message && (
                   <div>
-                    <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">Status</p>
-                    <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${
-                      booking.status === 'confirmed' 
-                        ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                        : booking.status === 'cancelled'
-                        ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-                        : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-                    }`}>
-                      {booking.status === 'confirmed' && <CheckCircle2 className="w-4 h-4" />}
-                      {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
-                    </span>
+                    <dt className="text-muted">Your note</dt>
+                    <dd className="mt-0.5 whitespace-pre-wrap leading-relaxed text-ink">{booking.message}</dd>
                   </div>
-                </div>
-              </div>
+                )}
+              </dl>
             </div>
-          </motion.div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-7 py-4 sm:px-10">
+            <p className="font-mono text-[11px] uppercase tracking-registry text-muted">
+              Booking reference <span className="text-ink">#{booking._id.slice(-8).toUpperCase()}</span>
+            </p>
+            <StatusPill status={status} />
+          </div>
+        </motion.div>
 
-          {/* Actions */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="flex flex-col sm:flex-row gap-4"
-          >
-            <Link
-              to="/consultation"
-              className="flex-1 px-6 py-3 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-900 dark:text-slate-100 font-semibold rounded-xl transition-colors text-center flex items-center justify-center gap-2"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              Book Another Consultation
+        {/* Next steps + actions */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.2, ease: EASE }}
+          className="mt-12 grid gap-10 md:grid-cols-[1.25fr_1fr]"
+        >
+          {active ? (
+            <div>
+              <h2 className="text-2xl font-medium text-ink">Before the call</h2>
+              <ol className="mt-5 space-y-4">
+                {[
+                  booking.meetingLink
+                    ? 'Join with the video call link above at your booked time.'
+                    : 'Come back to this page before your call to find the video call link.',
+                  'Have a short summary of your idea ready. Keep confidential details until an NDA is in place.',
+                  'Need a different time? Cancel this booking and choose another slot.',
+                ].map((t, i) => (
+                  <li key={t} className="flex gap-4 text-muted">
+                    <span className="tnum font-serif text-xl leading-none text-accent-500">{String(i + 1).padStart(2, '0')}</span>
+                    <span className="leading-relaxed">{t}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            <div />
+          )}
+          <div className="flex flex-col gap-3 md:items-end md:justify-end">
+            <Link to="/consultation" className="btn-secondary w-full px-6 py-3.5 md:w-auto">
+              {status === 'cancelled' ? 'Book a new time' : 'Book another consultation'} <ArrowRight size={16} />
             </Link>
-            {booking.status !== 'cancelled' && booking.status !== 'completed' && (
+            {active && (
               <button
-                onClick={() => setShowCancelConfirm(true)}
-                disabled={cancelling}
-                className="flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                type="button"
+                onClick={() => setCancelOpen(true)}
+                className="px-2 py-2 text-sm font-medium text-danger-700 underline-offset-4 hover:underline"
               >
-                {cancelling ? 'Cancelling...' : 'Cancel Booking'}
+                Cancel this booking
               </button>
             )}
-          </motion.div>
-
-          {/* Cancel Confirmation Modal */}
-          {showCancelConfirm && (
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onClick={() => setShowCancelConfirm(false)}>
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                onClick={(e) => e.stopPropagation()}
-                className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6"
-              >
-                <h3 className="text-xl font-bold text-gray-900 dark:text-slate-100 mb-2">Cancel Booking?</h3>
-                <p className="text-gray-600 dark:text-slate-400 mb-6">
-                  Are you sure you want to cancel this consultation booking? This action cannot be undone.
-                </p>
-                <div className="flex gap-4">
-                  <button
-                    onClick={() => setShowCancelConfirm(false)}
-                    className="flex-1 px-4 py-2 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-900 dark:text-slate-100 font-medium rounded-lg transition-colors"
-                  >
-                    Keep Booking
-                  </button>
-                  <button
-                    onClick={handleCancel}
-                    disabled={cancelling}
-                    className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50"
-                  >
-                    {cancelling ? 'Cancelling...' : 'Yes, Cancel'}
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </div>
+          </div>
+        </motion.div>
       </div>
-    </div>
+
+      <AnimatePresence>
+        {cancelOpen && (
+          <CancelDialog
+            bookingEmail={booking.userEmail}
+            onClose={() => setCancelOpen(false)}
+            onConfirm={async (email) => {
+              await cancelBooking(booking._id, { userEmail: email })
+              showSuccess('Your booking has been cancelled')
+              navigate('/consultation')
+            }}
+            onError={(msg) => showError(msg)}
+          />
+        )}
+      </AnimatePresence>
+    </section>
   )
 }
 
+function StatusPill({ status }: { status: ConsultationBooking['status'] }) {
+  const map = {
+    confirmed: 'bg-success-50 text-success-700 ring-success-200',
+    pending: 'bg-accent-50 text-accent-700 ring-accent-200',
+    cancelled: 'bg-paper-deep text-ink/60 ring-line',
+    completed: 'bg-primary-50 text-primary ring-primary-100',
+  } as const
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ${map[status]}`}>
+      {status === 'confirmed' && <Check size={12} strokeWidth={3} />}
+      {status.charAt(0).toUpperCase() + status.slice(1)}
+    </span>
+  )
+}
+
+function CancelDialog({
+  bookingEmail,
+  onClose,
+  onConfirm,
+  onError,
+}: {
+  bookingEmail: string
+  onClose: () => void
+  onConfirm: (email: string) => Promise<void>
+  onError: (message: string) => void
+}) {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, onClose])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (email.trim().toLowerCase() !== bookingEmail.trim().toLowerCase()) {
+      setError('That email doesn’t match this booking.')
+      return
+    }
+    setBusy(true)
+    try {
+      await onConfirm(email.trim())
+    } catch (err) {
+      onError((err as Error)?.message || 'Unable to cancel the booking. Please try again.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm"
+      onClick={() => !busy && onClose()}
+    >
+      <motion.form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cancel-title"
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 8 }}
+        transition={{ duration: 0.25, ease: EASE }}
+        className="w-full max-w-md rounded-[1.5rem] border border-line bg-white p-7 shadow-large"
+      >
+        <h2 id="cancel-title" className="text-2xl font-medium text-ink">
+          Cancel this booking?
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          To confirm, enter the email address you booked with. This can’t be undone, but you can always book a new time.
+        </p>
+        <label htmlFor="cancel-email" className="mt-6 block text-sm font-medium text-ink">
+          Email address
+        </label>
+        <input
+          id="cancel-email"
+          type="email"
+          autoFocus
+          autoComplete="email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setError(null)
+          }}
+          className={`mt-1.5 h-12 w-full rounded-xl border bg-white px-4 text-[15px] text-ink focus:outline-none focus:ring-4 ${
+            error ? 'border-danger-500 focus:ring-danger-500/10' : 'border-line focus:border-primary-400 focus:ring-primary/10'
+          }`}
+        />
+        {error && (
+          <p role="alert" className="mt-1.5 text-sm text-danger-700">
+            {error}
+          </p>
+        )}
+        <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} disabled={busy} className="btn-secondary px-5 py-3">
+            Keep booking
+          </button>
+          <button
+            type="submit"
+            disabled={busy || !email.trim()}
+            className="btn px-5 py-3 bg-danger-500 text-white hover:bg-danger-700 disabled:opacity-50"
+          >
+            {busy ? 'Cancelling…' : 'Cancel booking'}
+          </button>
+        </div>
+      </motion.form>
+    </motion.div>
+  )
+}

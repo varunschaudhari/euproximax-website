@@ -1,9 +1,39 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Calendar, Clock, User, Mail, Phone, MessageCircle, CheckCircle2, ChevronLeft, ChevronRight, Video, X, AlertCircle } from 'lucide-react'
-import { getAvailableSlots, ConsultationSlot, bookConsultation } from '../services/consultationService'
+import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Globe2,
+  Lock,
+  Mail,
+  Phone,
+  Video,
+} from 'lucide-react'
+import { bookConsultation, ConsultationSlot, getAvailableSlots } from '../services/consultationService'
 import { useToast } from '../context/ToastContext'
+import { usePageMeta } from '../hooks/usePageMeta'
+import { CONTACT } from '../content/site'
+import {
+  commonDuration,
+  dayToDate,
+  formatClock,
+  formatDay,
+  IST_LABEL,
+  localDay,
+  slotDay,
+  visitorOnIST,
+  visitorTime,
+  visitorTimeZone,
+} from '../utils/consultation'
+
+const EASE = [0.22, 1, 0.36, 1] as const
+const LIST_DAYS = 60
 
 interface BookingFormData {
   userName: string
@@ -11,899 +41,874 @@ interface BookingFormData {
   userPhone: string
   message: string
 }
+type FormErrors = Partial<Record<keyof BookingFormData, string>>
 
-interface FormErrors {
-  userName?: string
-  userEmail?: string
-  userPhone?: string
-  message?: string
+const EMPTY_FORM: BookingFormData = { userName: '', userEmail: '', userPhone: '', message: '' }
+
+function validateField(name: keyof BookingFormData, value: string): string | undefined {
+  const v = value.trim()
+  switch (name) {
+    case 'userName':
+      if (!v) return 'Please enter your full name'
+      if (v.length < 2) return 'Name must be at least 2 characters'
+      if (v.length > 100) return 'Name must not exceed 100 characters'
+      if (!/^[\p{L}\p{M}\s.'’-]+$/u.test(v)) return 'Please use letters only (spaces, dots, hyphens and apostrophes are fine)'
+      return undefined
+    case 'userEmail':
+      if (!v) return 'Please enter your email address'
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Please enter a valid email address'
+      return undefined
+    case 'userPhone':
+      if (!v) return 'Please enter a phone number'
+      if (v.length < 5) return 'Phone number must be at least 5 characters'
+      if (v.length > 20) return 'Phone number must not exceed 20 characters'
+      if (!/^[\d\s\-+()]+$/.test(v)) return 'Please use digits, spaces and + ( ) - only'
+      return undefined
+    case 'message':
+      if (v.length > 1000) return 'Message must not exceed 1000 characters'
+      return undefined
+  }
+}
+
+const addDays = (d: Date, n: number) => {
+  const x = new Date(d)
+  x.setDate(x.getDate() + n)
+  return x
+}
+const startOfWeek = (d: Date) => {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  x.setDate(x.getDate() - x.getDay())
+  return x
 }
 
 export default function ConsultationBooking() {
+  usePageMeta(
+    'Book a free consultation',
+    'Book a free video consultation with the EuProximaX patent team. Choose a time that suits you; times are shown in IST with your local time alongside.'
+  )
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+
+  const today = useMemo(() => {
+    const t = new Date()
+    t.setHours(0, 0, 0, 0)
+    return t
+  }, [])
+  const todayKey = localDay(today)
+
+  const [view, setView] = useState<'list' | 'week'>('list')
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(addDays(today, 1)))
+  const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [slots, setSlots] = useState<ConsultationSlot[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
   const [selectedSlot, setSelectedSlot] = useState<ConsultationSlot | null>(null)
-  const [showBookingForm, setShowBookingForm] = useState(false)
-  const [bookingForm, setBookingForm] = useState<BookingFormData>({
-    userName: '',
-    userEmail: '',
-    userPhone: '',
-    message: ''
-  })
-  const [formErrors, setFormErrors] = useState<FormErrors>({})
-  const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const [currentMonth, setCurrentMonth] = useState(new Date())
-  const [selectedWeekStart, setSelectedWeekStart] = useState<Date>(() => {
-    const today = new Date()
-    today.setDate(today.getDate() + 1)
-    today.setHours(0, 0, 0, 0)
-    const dayOfWeek = today.getDay()
-    const weekStart = new Date(today)
-    weekStart.setDate(weekStart.getDate() - dayOfWeek)
-    return weekStart
-  })
-  const [viewMode, setViewMode] = useState<'week' | 'date'>('week')
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [form, setForm] = useState<BookingFormData>(EMPTY_FORM)
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [touched, setTouched] = useState<Partial<Record<keyof BookingFormData, boolean>>>({})
+  const [submitting, setSubmitting] = useState(false)
 
-  // Load slots - week range for week view, wider range for date view
+  // Load slots: the next 60 days for the list, or the visible week.
+  // Dates are sent as the visitor's local calendar days (never via toISOString, which shifts them in IST).
   useEffect(() => {
-    if (viewMode === 'week') {
-      loadSlotsForWeek()
-    } else {
-      loadSlotsForDateView()
-    }
-  }, [selectedWeekStart, viewMode])
-
-  const loadSlotsForWeek = async () => {
+    let alive = true
+    const [start, end] =
+      view === 'list' ? [localDay(addDays(today, 1)), localDay(addDays(today, LIST_DAYS))] : [localDay(weekStart), localDay(addDays(weekStart, 6))]
     setLoading(true)
-    try {
-      const weekEnd = new Date(selectedWeekStart)
-      weekEnd.setDate(weekEnd.getDate() + 6)
-      
-      const startDateStr = selectedWeekStart.toISOString().split('T')[0]
-      const endDateStr = weekEnd.toISOString().split('T')[0]
-      
-      const response = await getAvailableSlots({ startDate: startDateStr, endDate: endDateStr })
-      const slotsData = response.data || []
-      setSlots(slotsData)
-    } catch (error: any) {
-      showError(error.message || 'Unable to load available slots')
-      setSlots([])
-    } finally {
-      setLoading(false)
+    setLoadError(null)
+    getAvailableSlots({ startDate: start, endDate: end })
+      .then((res) => alive && setSlots(res.data || []))
+      .catch((err) => {
+        if (!alive) return
+        setSlots([])
+        setLoadError(err?.message || 'We couldn’t load the available times.')
+      })
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
     }
-  }
+  }, [view, weekStart, today, reloadKey])
 
-  const loadSlotsForDateView = async () => {
-    setLoading(true)
-    try {
-      // Load slots for next 60 days (or until we have enough slots)
-      const startDate = new Date()
-      startDate.setDate(startDate.getDate() + 1)
-      const endDate = new Date()
-      endDate.setDate(endDate.getDate() + 60)
-      
-      const startDateStr = startDate.toISOString().split('T')[0]
-      const endDateStr = endDate.toISOString().split('T')[0]
-      
-      const response = await getAvailableSlots({ startDate: startDateStr, endDate: endDateStr })
-      const slotsData = response.data || []
-      setSlots(slotsData)
-    } catch (error: any) {
-      showError(error.message || 'Unable to load available slots')
-      setSlots([])
-    } finally {
-      setLoading(false)
+  const byDay = useMemo(() => {
+    const map = new Map<string, ConsultationSlot[]>()
+    for (const s of slots) {
+      const k = slotDay(s)
+      if (k < todayKey) continue
+      map.set(k, [...(map.get(k) || []), s])
     }
-  }
+    for (const list of map.values()) list.sort((a, b) => a.startTime.localeCompare(b.startTime))
+    return new Map([...map.entries()].sort(([a], [b]) => a.localeCompare(b)))
+  }, [slots, todayKey])
 
-  const handleSlotSelect = (slot: ConsultationSlot) => {
+  const duration = useMemo(() => commonDuration(slots), [slots])
+  const showLocal = !visitorOnIST()
+  const tz = visitorTimeZone()
+
+  const pickSlot = (slot: ConsultationSlot) => {
     setSelectedSlot(slot)
-    setShowBookingForm(true)
-    // Reset form when selecting a new slot
-    setBookingForm({
-      userName: '',
-      userEmail: '',
-      userPhone: '',
-      message: ''
-    })
-    setFormErrors({})
+    setForm(EMPTY_FORM)
+    setErrors({})
     setTouched({})
+    window.scrollTo({ top: Math.max(0, (document.getElementById('booking')?.offsetTop || 0) - 90), behavior: 'smooth' })
   }
 
-  // Validation functions
-  const validateField = (name: keyof BookingFormData, value: string): string | undefined => {
-    switch (name) {
-      case 'userName':
-        const trimmedName = value.trim()
-        if (!trimmedName) return 'Full name is required'
-        if (trimmedName.length < 2) return 'Name must be at least 2 characters'
-        if (trimmedName.length > 100) return 'Name must not exceed 100 characters'
-        if (!/^[a-zA-Z\s'-]+$/.test(trimmedName)) return 'Name can only contain letters, spaces, hyphens, and apostrophes'
-        return undefined
-      
-      case 'userEmail':
-        const trimmedEmail = value.trim()
-        if (!trimmedEmail) return 'Email address is required'
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-        if (!emailRegex.test(trimmedEmail)) return 'Please enter a valid email address'
-        return undefined
-      
-      case 'userPhone':
-        const trimmedPhone = value.trim()
-        if (!trimmedPhone) return 'Phone number is required'
-        if (trimmedPhone.length < 5) return 'Phone number must be at least 5 characters'
-        if (trimmedPhone.length > 20) return 'Phone number must not exceed 20 characters'
-        // Allow digits, spaces, hyphens, parentheses, and + for international numbers
-        if (!/^[\d\s\-\+\(\)]+$/.test(trimmedPhone)) return 'Please enter a valid phone number'
-        return undefined
-      
-      case 'message':
-        if (value.trim().length > 1000) return 'Message must not exceed 1000 characters'
-        return undefined
-      
-      default:
-        return undefined
-    }
+  const pickDay = (day: string) => {
+    setSelectedDay(day)
+    setView('list')
+    setWeekStart(startOfWeek(dayToDate(day)))
   }
 
-  const validateForm = (): boolean => {
-    const errors: FormErrors = {}
-    
-    errors.userName = validateField('userName', bookingForm.userName)
-    errors.userEmail = validateField('userEmail', bookingForm.userEmail)
-    errors.userPhone = validateField('userPhone', bookingForm.userPhone)
-    errors.message = validateField('message', bookingForm.message)
-    
-    setFormErrors(errors)
-    return !errors.userName && !errors.userEmail && !errors.userPhone && !errors.message
+  const onChange = (name: keyof BookingFormData, value: string) => {
+    setForm((f) => ({ ...f, [name]: value }))
+    if (touched[name]) setErrors((e) => ({ ...e, [name]: validateField(name, value) }))
+  }
+  const onBlur = (name: keyof BookingFormData) => {
+    setTouched((t) => ({ ...t, [name]: true }))
+    setErrors((e) => ({ ...e, [name]: validateField(name, form[name]) }))
   }
 
-  const handleFieldChange = (name: keyof BookingFormData, value: string) => {
-    setBookingForm(prev => ({ ...prev, [name]: value }))
-    
-    // Validate on change if field has been touched
-    if (touched[name]) {
-      const error = validateField(name, value)
-      setFormErrors(prev => ({ ...prev, [name]: error }))
-    }
-  }
-
-  const handleFieldBlur = (name: keyof BookingFormData) => {
-    setTouched(prev => ({ ...prev, [name]: true }))
-    const error = validateField(name, bookingForm[name])
-    setFormErrors(prev => ({ ...prev, [name]: error }))
-  }
-
-  const handleBookingSubmit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    
     if (!selectedSlot) return
-
-    // Mark all fields as touched
-    setTouched({
-      userName: true,
-      userEmail: true,
-      userPhone: true,
-      message: true
-    })
-
-    // Validate form
-    if (!validateForm()) {
-      showError('Please correct the errors in the form')
+    const next: FormErrors = {
+      userName: validateField('userName', form.userName),
+      userEmail: validateField('userEmail', form.userEmail),
+      userPhone: validateField('userPhone', form.userPhone),
+      message: validateField('message', form.message),
+    }
+    setTouched({ userName: true, userEmail: true, userPhone: true, message: true })
+    setErrors(next)
+    if (Object.values(next).some(Boolean)) {
+      showError('Please correct the highlighted fields')
       return
     }
-
-    setIsSubmitting(true)
+    setSubmitting(true)
     try {
-      const response = await bookConsultation({
+      const res = await bookConsultation({
         slotId: selectedSlot._id,
-        userName: bookingForm.userName.trim(),
-        userEmail: bookingForm.userEmail.trim(),
-        userPhone: bookingForm.userPhone.trim(),
-        message: bookingForm.message.trim() || undefined
+        userName: form.userName.trim(),
+        userEmail: form.userEmail.trim(),
+        userPhone: form.userPhone.trim(),
+        message: form.message.trim() || undefined,
       })
-
-      showSuccess('Consultation booked successfully!')
-      navigate(`/consultation/confirmation/${response.data._id}`)
-    } catch (error: any) {
-      const errorMessage = error.message || 'Unable to book consultation. Please try again.'
-      showError(errorMessage)
+      showSuccess('Your consultation is booked')
+      navigate(`/consultation/confirmation/${res.data._id}`)
+    } catch (err) {
+      showError((err as Error)?.message || 'We couldn’t complete the booking. Please try again.')
     } finally {
-      setIsSubmitting(false)
+      setSubmitting(false)
     }
   }
 
-  const formatTime = (timeString: string) => {
-    const [hours, minutes] = timeString.split(':')
-    const hour = parseInt(hours)
-    const ampm = hour >= 12 ? 'PM' : 'AM'
-    const displayHour = hour % 12 || 12
-    return `${displayHour}:${minutes} ${ampm}`
-  }
-
-  const formatTime24 = (timeString: string) => {
-    return timeString
-  }
-
-  // Get week days
-  const getWeekDays = () => {
-    const days = []
-    for (let i = 0; i < 7; i++) {
-      const date = new Date(selectedWeekStart)
-      date.setDate(date.getDate() + i)
-      days.push(date)
-    }
-    return days
-  }
-
-  // Get month days for calendar
-  const getMonthDays = () => {
-    const year = currentMonth.getFullYear()
-    const month = currentMonth.getMonth()
-    const firstDay = new Date(year, month, 1)
-    const lastDay = new Date(year, month + 1, 0)
-    const daysInMonth = lastDay.getDate()
-    const startingDayOfWeek = firstDay.getDay()
-
-    const days = []
-    
-    // Previous month days
-    const prevMonth = new Date(year, month - 1, 0)
-    for (let i = startingDayOfWeek - 1; i >= 0; i--) {
-      days.push(new Date(year, month - 1, prevMonth.getDate() - i))
-    }
-    
-    // Current month days
-    for (let i = 1; i <= daysInMonth; i++) {
-      days.push(new Date(year, month, i))
-    }
-    
-    // Next month days to fill the grid
-    const remainingDays = 42 - days.length
-    for (let i = 1; i <= remainingDays; i++) {
-      days.push(new Date(year, month + 1, i))
-    }
-    
-    return days
-  }
-
-  const isSameDay = (date1: Date, date2: Date) => {
-    return date1.getDate() === date2.getDate() &&
-           date1.getMonth() === date2.getMonth() &&
-           date1.getFullYear() === date2.getFullYear()
-  }
-
-  const isDateInWeek = (date: Date) => {
-    const weekEnd = new Date(selectedWeekStart)
-    weekEnd.setDate(weekEnd.getDate() + 6)
-    return date >= selectedWeekStart && date <= weekEnd
-  }
-
-  const handleDateClick = (date: Date) => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    if (date < today) return // Can't select past dates
-    
-    // Set selected date and switch to date view
-    setSelectedDate(date)
-    setViewMode('date')
-    
-    // Also update week view to include this date (for when switching back to week view)
-    const weekStart = new Date(date)
-    const dayOfWeek = weekStart.getDay()
-    weekStart.setDate(weekStart.getDate() - dayOfWeek)
-    weekStart.setHours(0, 0, 0, 0)
-    setSelectedWeekStart(weekStart)
-  }
-
-  const navigateMonth = (direction: 'prev' | 'next') => {
-    setCurrentMonth(prev => {
-      const newDate = new Date(prev)
-      if (direction === 'prev') {
-        newDate.setMonth(newDate.getMonth() - 1)
-      } else {
-        newDate.setMonth(newDate.getMonth() + 1)
-      }
-      return newDate
-    })
-  }
-
-  const navigateWeek = (direction: 'prev' | 'next') => {
-    setSelectedWeekStart(prev => {
-      const newDate = new Date(prev)
-      if (direction === 'prev') {
-        newDate.setDate(newDate.getDate() - 7)
-      } else {
-        newDate.setDate(newDate.getDate() + 7)
-      }
-      return newDate
-    })
-  }
-
-  const getSlotsForDate = (date: Date) => {
-    // Normalize the selected date to UTC midnight to match backend storage format
-    // This ensures proper comparison regardless of user's timezone
-    const normalizedDate = new Date(Date.UTC(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate(),
-      0, 0, 0, 0
-    ))
-    const dateStr = normalizedDate.toISOString().split('T')[0]
-    
-    return slots.filter(slot => {
-      // Normalize slot date for comparison (handle both ISO string and date-only string)
-      let slotDateStr: string
-      if (typeof slot.date === 'string') {
-        // Extract date part (YYYY-MM-DD) from ISO string
-        slotDateStr = slot.date.split('T')[0]
-      } else {
-        // Convert Date object to date string
-        // Backend stores dates as UTC midnight, so use UTC date string
-        slotDateStr = new Date(slot.date).toISOString().split('T')[0]
-      }
-      return slotDateStr === dateStr
-    }).sort((a, b) => a.startTime.localeCompare(b.startTime))
-  }
-
-  // Group slots by date for date-wise view
-  const groupSlotsByDate = () => {
-    const grouped: Record<string, typeof slots> = {}
-    slots.forEach(slot => {
-      let dateStr: string
-      if (typeof slot.date === 'string') {
-        dateStr = slot.date.split('T')[0]
-      } else {
-        dateStr = new Date(slot.date).toISOString().split('T')[0]
-      }
-      if (!grouped[dateStr]) {
-        grouped[dateStr] = []
-      }
-      grouped[dateStr].push(slot)
-    })
-    
-    // Sort slots within each date by time
-    Object.keys(grouped).forEach(dateStr => {
-      grouped[dateStr].sort((a, b) => a.startTime.localeCompare(b.startTime))
-    })
-    
-    // Return sorted dates (earliest first)
-    return Object.keys(grouped)
-      .sort()
-      .map(dateStr => ({
-        date: new Date(dateStr + 'T00:00:00'),
-        slots: grouped[dateStr]
-      }))
-  }
-
-  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-  const dayNamesShort = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-
-  const weekDays = getWeekDays()
-  const monthDays = getMonthDays()
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  // Get timezone
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const timezoneOffset = new Date().getTimezoneOffset()
-  const offsetHours = Math.abs(Math.floor(timezoneOffset / 60))
-  const offsetMinutes = Math.abs(timezoneOffset % 60)
-  const offsetSign = timezoneOffset <= 0 ? '+' : '-'
-  const timezoneString = `(GMT${offsetSign}${String(offsetHours).padStart(2, '0')}:${String(offsetMinutes).padStart(2, '0')}) ${timezone}`
-
-  if (showBookingForm && selectedSlot) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden"
-          >
-            {/* Header */}
-            <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-6 py-6">
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <h2 className="text-2xl font-bold text-white mb-2">Book Your Consultation</h2>
-                  <div className="flex items-center gap-4 text-blue-100 text-sm">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4" />
-                      <span>
-                        {selectedSlot.date && new Date(selectedSlot.date).toLocaleDateString('en-US', { 
-                          weekday: 'long', 
-                          year: 'numeric', 
-                          month: 'long', 
-                          day: 'numeric' 
-                        })}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4" />
-                      <span>{formatTime(selectedSlot.startTime)} - {formatTime(selectedSlot.endTime)}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Video className="w-4 h-4" />
-                      <span>Video Conference</span>
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    setShowBookingForm(false)
-                    setSelectedSlot(null)
-                  }}
-                  className="text-white hover:text-blue-200 transition-colors p-2 hover:bg-white/10 rounded-lg"
-                  aria-label="Close"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleBookingSubmit} className="p-6 sm:p-8 space-y-6">
-              {/* Full Name */}
-              <div>
-                <label htmlFor="userName" className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                  <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  Full Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="userName"
-                  type="text"
-                  value={bookingForm.userName}
-                  onChange={(e) => handleFieldChange('userName', e.target.value)}
-                  onBlur={() => handleFieldBlur('userName')}
-                  className={`w-full px-4 py-3 border rounded-xl bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 transition-colors ${
-                    formErrors.userName
-                      ? 'border-red-500 focus:ring-red-500 dark:border-red-500'
-                      : 'border-gray-300 dark:border-slate-600 focus:ring-blue-500 dark:focus:border-blue-500'
-                  }`}
-                  placeholder="John Doe"
-                />
-                {formErrors.userName && touched.userName && (
-                  <div className="flex items-center gap-1 mt-1.5 text-sm text-red-600 dark:text-red-400">
-                    <AlertCircle className="w-4 h-4" />
-                    <span>{formErrors.userName}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Email */}
-              <div>
-                <label htmlFor="userEmail" className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                  <Mail className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  Email Address <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="userEmail"
-                  type="email"
-                  value={bookingForm.userEmail}
-                  onChange={(e) => handleFieldChange('userEmail', e.target.value)}
-                  onBlur={() => handleFieldBlur('userEmail')}
-                  className={`w-full px-4 py-3 border rounded-xl bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 transition-colors ${
-                    formErrors.userEmail
-                      ? 'border-red-500 focus:ring-red-500 dark:border-red-500'
-                      : 'border-gray-300 dark:border-slate-600 focus:ring-blue-500 dark:focus:border-blue-500'
-                  }`}
-                  placeholder="john.doe@example.com"
-                />
-                {formErrors.userEmail && touched.userEmail && (
-                  <div className="flex items-center gap-1 mt-1.5 text-sm text-red-600 dark:text-red-400">
-                    <AlertCircle className="w-4 h-4" />
-                    <span>{formErrors.userEmail}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Phone */}
-              <div>
-                <label htmlFor="userPhone" className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                  <Phone className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  Phone Number <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="userPhone"
-                  type="tel"
-                  value={bookingForm.userPhone}
-                  onChange={(e) => handleFieldChange('userPhone', e.target.value)}
-                  onBlur={() => handleFieldBlur('userPhone')}
-                  className={`w-full px-4 py-3 border rounded-xl bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 transition-colors ${
-                    formErrors.userPhone
-                      ? 'border-red-500 focus:ring-red-500 dark:border-red-500'
-                      : 'border-gray-300 dark:border-slate-600 focus:ring-blue-500 dark:focus:border-blue-500'
-                  }`}
-                  placeholder="+1 (555) 123-4567"
-                />
-                {formErrors.userPhone && touched.userPhone && (
-                  <div className="flex items-center gap-1 mt-1.5 text-sm text-red-600 dark:text-red-400">
-                    <AlertCircle className="w-4 h-4" />
-                    <span>{formErrors.userPhone}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Message */}
-              <div>
-                <label htmlFor="message" className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">
-                  <MessageCircle className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  Additional Message <span className="text-gray-400 dark:text-slate-500 text-xs font-normal">(Optional)</span>
-                </label>
-                <textarea
-                  id="message"
-                  value={bookingForm.message}
-                  onChange={(e) => handleFieldChange('message', e.target.value)}
-                  onBlur={() => handleFieldBlur('message')}
-                  rows={4}
-                  maxLength={1000}
-                  className={`w-full px-4 py-3 border rounded-xl bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 transition-colors resize-none ${
-                    formErrors.message
-                      ? 'border-red-500 focus:ring-red-500 dark:border-red-500'
-                      : 'border-gray-300 dark:border-slate-600 focus:ring-blue-500 dark:focus:border-blue-500'
-                  }`}
-                  placeholder="Tell us about your consultation needs, questions, or any specific topics you'd like to discuss..."
-                />
-                <div className="flex items-center justify-between mt-1.5">
-                  {formErrors.message && touched.message ? (
-                    <div className="flex items-center gap-1 text-sm text-red-600 dark:text-red-400">
-                      <AlertCircle className="w-4 h-4" />
-                      <span>{formErrors.message}</span>
-                    </div>
-                  ) : (
-                    <div></div>
-                  )}
-                  <span className="text-xs text-gray-500 dark:text-slate-400">
-                    {bookingForm.message.length}/1000 characters
-                  </span>
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <div className="pt-4 border-t border-gray-200 dark:border-slate-700">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full py-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:via-indigo-700 hover:to-purple-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-lg flex items-center justify-center gap-2"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-                      <span>Booking Your Consultation...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-5 h-5" />
-                      <span>Confirm Booking</span>
-                    </>
-                  )}
-                </button>
-                <p className="mt-3 text-center text-xs text-gray-500 dark:text-slate-400">
-                  By booking, you agree to our terms and conditions. You will receive a confirmation email shortly.
-                </p>
-              </div>
-            </form>
-          </motion.div>
-        </div>
-      </div>
-    )
-  }
+  const facts = [
+    { icon: Video, title: duration ? `${duration}-minute video call` : 'Video call', text: 'On Google Meet. The link is shown on your booking page.' },
+    { icon: Check, title: 'Free of charge', text: 'Talk through your idea and the options for protecting it.' },
+    { icon: Lock, title: 'Confidential', text: 'Share only what you’re comfortable with. We sign an NDA before full disclosure.' },
+    { icon: Globe2, title: `Times in ${IST_LABEL}`, text: showLocal ? 'Your local time is shown next to each slot.' : 'India Standard Time (GMT+5:30).' },
+  ]
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-900">
-      {/* Header */}
-      <div className="border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
-              EX
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">EuProximaX Consultation Appointment</h1>
-              <div className="flex items-center gap-4 mt-2 text-sm text-gray-600 dark:text-slate-400">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4" />
-                  <span>30 min appointments</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Video className="w-4 h-4 text-green-600" />
-                  <span>Video conference info added after booking</span>
-                </div>
+    <div>
+      {/* ------------------------------------------------------------------ Hero */}
+      <section className="relative overflow-hidden bg-paper">
+        <div aria-hidden className="bg-grid absolute inset-0" />
+        <div className="container-custom relative pb-10 pt-12 md:pb-14 md:pt-16">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: EASE }}
+            className="eyebrow flex items-center gap-3"
+          >
+            <span aria-hidden className="h-px w-8 bg-accent-500/60" />
+            Free consultation
+          </motion.p>
+          <motion.h1
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.06, ease: EASE }}
+            className="mt-5 max-w-3xl text-[2.6rem] font-medium leading-[1.04] tracking-[-0.02em] text-ink sm:text-6xl"
+          >
+            Talk to our <em className="font-normal italic text-accent-600">patent team.</em>
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.14, ease: EASE }}
+            className="mt-5 max-w-2xl text-lg leading-relaxed text-muted md:text-xl"
+          >
+            Choose a time to talk about your invention: where it stands, how it can be protected and what the next steps would be.
+          </motion.p>
+
+          <motion.dl
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.25 }}
+            className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4"
+          >
+            {facts.map((f) => (
+              <div key={f.title} className="bg-white/80 p-5 backdrop-blur">
+                <dt className="flex items-center gap-2.5 font-medium text-ink">
+                  <f.icon size={16} className="text-accent-600" strokeWidth={2} /> {f.title}
+                </dt>
+                <dd className="mt-1.5 text-sm leading-relaxed text-muted">{f.text}</dd>
               </div>
+            ))}
+          </motion.dl>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------------ Booking */}
+      <section id="booking" className="bg-paper pb-20 md:pb-28">
+        <div className="container-custom">
+          <div className="grid overflow-hidden rounded-[1.75rem] border border-line bg-white shadow-paper lg:grid-cols-[340px_1fr]">
+            {/* Side panel */}
+            <aside className="border-b border-line bg-paper/50 p-6 sm:p-8 lg:border-b-0 lg:border-r">
+              <Steps step={selectedSlot ? 2 : 1} />
+
+              {selectedSlot ? (
+                <SlotSummary slot={selectedSlot} onChange={() => setSelectedSlot(null)} />
+              ) : (
+                <MonthCalendar
+                  month={month}
+                  onMonth={setMonth}
+                  minDay={todayKey}
+                  daysWithSlots={new Set(byDay.keys())}
+                  selectedDay={selectedDay}
+                  onPick={pickDay}
+                />
+              )}
+
+              <p className="mt-8 flex gap-2.5 border-t border-line pt-6 text-xs leading-relaxed text-muted">
+                <Globe2 size={14} className="mt-0.5 shrink-0 text-accent-600" />
+                <span>
+                  Times are in India Standard Time (IST, GMT+5:30).
+                  {showLocal && tz && (
+                    <>
+                      {' '}
+                      Your time zone: <span className="text-ink">{tz.replace(/_/g, ' ')}</span>.
+                    </>
+                  )}
+                </span>
+              </p>
+            </aside>
+
+            {/* Main panel */}
+            <div className="min-w-0 p-6 sm:p-8 lg:p-10">
+              <AnimatePresence mode="wait" initial={false}>
+                {selectedSlot ? (
+                  <motion.form
+                    key="form"
+                    onSubmit={onSubmit}
+                    noValidate
+                    initial={{ opacity: 0, x: 16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -16 }}
+                    transition={{ duration: 0.35, ease: EASE }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSlot(null)}
+                      className="inline-flex items-center gap-2 text-sm font-medium text-muted transition hover:text-primary"
+                    >
+                      <ArrowLeft size={16} /> Choose a different time
+                    </button>
+                    <h2 className="mt-5 text-3xl font-medium text-ink sm:text-4xl">Your details</h2>
+                    <p className="mt-2 text-muted">We’ll use these to confirm your booking and reach you if anything changes.</p>
+
+                    <div className="mt-8 grid gap-5 sm:grid-cols-2">
+                      <Field
+                        id="userName"
+                        label="Full name"
+                        autoComplete="name"
+                        placeholder="Your full name"
+                        value={form.userName}
+                        error={touched.userName ? errors.userName : undefined}
+                        onChange={(v) => onChange('userName', v)}
+                        onBlur={() => onBlur('userName')}
+                        className="sm:col-span-2"
+                      />
+                      <Field
+                        id="userEmail"
+                        type="email"
+                        label="Email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        value={form.userEmail}
+                        error={touched.userEmail ? errors.userEmail : undefined}
+                        onChange={(v) => onChange('userEmail', v)}
+                        onBlur={() => onBlur('userEmail')}
+                      />
+                      <Field
+                        id="userPhone"
+                        type="tel"
+                        label="Phone"
+                        autoComplete="tel"
+                        placeholder="+91 98765 43210"
+                        hint="Include your country code if you’re outside India."
+                        value={form.userPhone}
+                        error={touched.userPhone ? errors.userPhone : undefined}
+                        onChange={(v) => onChange('userPhone', v)}
+                        onBlur={() => onBlur('userPhone')}
+                      />
+                      <div className="sm:col-span-2">
+                        <label htmlFor="message" className="mb-1.5 flex items-baseline justify-between text-sm font-medium text-ink">
+                          <span>
+                            What would you like to discuss? <span className="font-normal text-muted">(optional)</span>
+                          </span>
+                          <span className={`tnum text-xs ${form.message.length > 950 ? 'text-danger-700' : 'text-muted'}`}>
+                            {form.message.length}/1000
+                          </span>
+                        </label>
+                        <textarea
+                          id="message"
+                          rows={4}
+                          maxLength={1000}
+                          value={form.message}
+                          onChange={(e) => onChange('message', e.target.value)}
+                          onBlur={() => onBlur('message')}
+                          placeholder="A short note about your idea or your questions. Keep confidential details for the call."
+                          className={`${inputClass(!!(touched.message && errors.message))} h-auto resize-none py-3`}
+                        />
+                        {touched.message && errors.message && <FieldError>{errors.message}</FieldError>}
+                      </div>
+                    </div>
+
+                    <div className="mt-8 border-t border-line pt-8">
+                      <button type="submit" disabled={submitting} className="btn-primary w-full py-4 text-[15px] sm:w-auto sm:px-10">
+                        {submitting ? (
+                          <>
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> Booking…
+                          </>
+                        ) : (
+                          <>
+                            Confirm booking <ArrowRight size={16} />
+                          </>
+                        )}
+                      </button>
+                      <p className="mt-4 max-w-xl text-xs leading-relaxed text-muted">
+                        Your booking is confirmed straight away, with the details and video call link on the next page. By booking you agree to
+                        our{' '}
+                        <Link to="/terms" className="underline underline-offset-2 hover:text-ink">
+                          terms
+                        </Link>{' '}
+                        and{' '}
+                        <Link to="/privacy" className="underline underline-offset-2 hover:text-ink">
+                          privacy policy
+                        </Link>
+                        .
+                      </p>
+                    </div>
+                  </motion.form>
+                ) : (
+                  <motion.div
+                    key="picker"
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 16 }}
+                    transition={{ duration: 0.35, ease: EASE }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <h2 className="text-3xl font-medium text-ink sm:text-4xl">Choose a time</h2>
+                      <div role="tablist" aria-label="View" className="inline-flex rounded-full border border-line bg-paper p-1 text-sm">
+                        {(
+                          [
+                            ['list', 'Next available'],
+                            ['week', 'By week'],
+                          ] as const
+                        ).map(([v, label]) => (
+                          <button
+                            key={v}
+                            role="tab"
+                            aria-selected={view === v}
+                            onClick={() => {
+                              setView(v)
+                              if (v === 'week') setSelectedDay(null)
+                            }}
+                            className={`rounded-full px-4 py-1.5 font-medium transition ${
+                              view === v ? 'bg-primary text-white shadow-soft' : 'text-muted hover:text-ink'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-8">
+                      {loading ? (
+                        <SlotSkeleton />
+                      ) : loadError ? (
+                        <div className="rounded-2xl border border-line bg-paper p-8 text-center">
+                          <AlertCircle className="mx-auto text-danger-700" size={28} />
+                          <p className="mt-3 font-medium text-ink">We couldn’t load the available times.</p>
+                          <p className="mt-1 text-sm text-muted">Please check your connection and try again.</p>
+                          <button onClick={() => setReloadKey((k) => k + 1)} className="btn-secondary mt-6">
+                            Try again
+                          </button>
+                        </div>
+                      ) : view === 'week' ? (
+                        <WeekView
+                          weekStart={weekStart}
+                          onWeek={(n) => setWeekStart((w) => addDays(w, n * 7))}
+                          canGoBack={weekStart > startOfWeek(today)}
+                          byDay={byDay}
+                          todayKey={todayKey}
+                          showLocal={showLocal}
+                          onPick={pickSlot}
+                        />
+                      ) : selectedDay ? (
+                        <DayList
+                          day={selectedDay}
+                          slots={byDay.get(selectedDay) || []}
+                          showLocal={showLocal}
+                          onPick={pickSlot}
+                          onClear={() => setSelectedDay(null)}
+                        />
+                      ) : byDay.size === 0 ? (
+                        <NoTimes />
+                      ) : (
+                        <div className="space-y-8">
+                          {[...byDay.entries()].map(([day, list]) => (
+                            <div key={day}>
+                              <h3 className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-registry text-muted">
+                                {formatDay(day)} <span aria-hidden className="h-px flex-1 bg-line" />
+                              </h3>
+                              <SlotGrid slots={list} showLocal={showLocal} onPick={pickSlot} />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- Pieces */
+
+function Steps({ step }: { step: 1 | 2 }) {
+  const items = ['Choose a time', 'Your details', 'Confirmed']
+  return (
+    <ol className="mb-8 space-y-3">
+      {items.map((label, i) => {
+        const n = i + 1
+        const done = n < step
+        const active = n === step
+        return (
+          <li key={label} className="flex items-center gap-3 text-sm">
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[11px] transition ${
+                done ? 'bg-accent-500 text-white' : active ? 'bg-primary text-white' : 'border border-line bg-white text-muted'
+              }`}
+            >
+              {done ? <Check size={14} strokeWidth={2.5} /> : String(n).padStart(2, '0')}
+            </span>
+            <span className={active ? 'font-medium text-ink' : 'text-muted'}>{label}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function SlotSummary({ slot, onChange }: { slot: ConsultationSlot; onChange: () => void }) {
+  const local = visitorTime(slot, slot.startTime)
+  return (
+    <div className="rounded-2xl border border-line bg-white p-5">
+      <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">Your selected time</p>
+      <p className="mt-3 font-serif text-2xl font-medium leading-snug text-ink">{formatDay(slotDay(slot))}</p>
+      <p className="mt-2 flex items-center gap-2 text-ink">
+        <Clock size={15} className="text-accent-600" />
+        {formatClock(slot.startTime)} – {formatClock(slot.endTime)} {IST_LABEL}
+      </p>
+      {local && <p className="mt-1 pl-6 text-sm text-muted">{local} your time</p>}
+      <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+        <Video size={15} className="text-accent-600" />
+        {slot.duration ? `${slot.duration} minutes · ` : ''}Google Meet
+      </p>
+      <button type="button" onClick={onChange} className="mt-5 text-sm font-medium text-primary underline-offset-2 hover:underline">
+        Change time
+      </button>
+    </div>
+  )
+}
+
+const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+
+function MonthCalendar({
+  month,
+  onMonth,
+  minDay,
+  daysWithSlots,
+  selectedDay,
+  onPick,
+}: {
+  month: Date
+  onMonth: (d: Date) => void
+  minDay: string
+  daysWithSlots: Set<string>
+  selectedDay: string | null
+  onPick: (day: string) => void
+}) {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1)
+  const cells: (Date | null)[] = Array.from({ length: first.getDay() }, () => null)
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(month.getFullYear(), month.getMonth(), d))
+  const canPrev = localDay(new Date(month.getFullYear(), month.getMonth(), 0)) >= minDay
+
+  return (
+    <div>
+      <div className="flex items-center justify-between">
+        <p className="font-serif text-xl font-medium text-ink">
+          {month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+        </p>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            aria-label="Previous month"
+            disabled={!canPrev}
+            onClick={() => onMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+            className="rounded-full p-1.5 text-muted transition hover:bg-white hover:text-ink disabled:opacity-30"
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next month"
+            onClick={() => onMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+            className="rounded-full p-1.5 text-muted transition hover:bg-white hover:text-ink"
+          >
+            <ChevronRight size={18} />
+          </button>
         </div>
       </div>
+      <div className="mt-4 grid grid-cols-7 text-center font-mono text-[10.5px] text-muted">
+        {DOW.map((d, i) => (
+          <span key={i} className="py-1.5">
+            {d}
+          </span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((date, i) => {
+          if (!date) return <span key={i} />
+          const key = localDay(date)
+          const past = key < minDay
+          const has = daysWithSlots.has(key)
+          const selected = key === selectedDay
+          const isToday = key === minDay
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={past}
+              onClick={() => onPick(key)}
+              aria-label={`${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${has ? ', times available' : ''}`}
+              aria-pressed={selected}
+              className={`relative flex aspect-square items-center justify-center rounded-full text-sm transition ${
+                selected
+                  ? 'bg-primary font-medium text-white'
+                  : past
+                    ? 'cursor-not-allowed text-ink/25'
+                    : has
+                      ? 'font-medium text-ink hover:bg-accent-100'
+                      : 'text-ink/60 hover:bg-white'
+              } ${isToday && !selected ? 'ring-1 ring-line' : ''}`}
+            >
+              {date.getDate()}
+              {has && !selected && <span aria-hidden className="absolute bottom-1 h-1 w-1 rounded-full bg-accent-500" />}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-4 flex items-center gap-2 text-xs text-muted">
+        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent-500" /> Times available
+      </p>
+    </div>
+  )
+}
 
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-slate-100">Select an appointment time</h2>
-          <div className="text-sm text-gray-600 dark:text-slate-400">{timezoneString}</div>
-        </div>
+function SlotButton({
+  slot,
+  showLocal,
+  onPick,
+  compact = false,
+}: {
+  slot: ConsultationSlot
+  showLocal: boolean
+  onPick: (s: ConsultationSlot) => void
+  /** Narrow week columns: one line, local time as a tooltip. */
+  compact?: boolean
+}) {
+  const local = showLocal ? visitorTime(slot, slot.startTime) : null
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(slot)}
+      title={local ? `${local} your time` : undefined}
+      aria-label={`${formatDay(slotDay(slot))}, ${formatClock(slot.startTime)} ${IST_LABEL}${local ? `, ${local} your time` : ''}`}
+      className={`group w-full rounded-xl border border-line bg-white text-center transition hover:-translate-y-0.5 hover:border-primary hover:shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
+        compact ? 'px-1.5 py-2.5' : 'px-3 py-3'
+      }`}
+    >
+      <span className={`tnum block whitespace-nowrap font-medium text-ink group-hover:text-primary ${compact ? 'text-[13px]' : ''}`}>
+        {formatClock(slot.startTime)}
+      </span>
+      {local && !compact && <span className="mt-0.5 block text-[11px] leading-tight text-muted">{local}</span>}
+    </button>
+  )
+}
 
-        {loading ? (
-          <div className="text-center py-16">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-b-4 border-blue-600 border-r-transparent"></div>
-            <p className="mt-4 text-gray-600 dark:text-slate-400">Loading available slots...</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Left: Monthly Calendar */}
-            <div className="lg:col-span-1">
-              <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-4">
-                <div className="flex items-center justify-between mb-4">
-                  <button
-                    onClick={() => navigateMonth('prev')}
-                    className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-                  >
-                    <ChevronLeft className="w-5 h-5 text-gray-600 dark:text-slate-400" />
-                  </button>
-                  <h3 className="font-semibold text-gray-900 dark:text-slate-100">
-                    {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-                  </h3>
-                  <button
-                    onClick={() => navigateMonth('next')}
-                    className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-                  >
-                    <ChevronRight className="w-5 h-5 text-gray-600 dark:text-slate-400" />
-                  </button>
-                </div>
-                
-                {/* Calendar Grid */}
-                <div className="grid grid-cols-7 gap-1 mb-2">
-                  {dayNamesShort.map((day, idx) => (
-                    <div key={idx} className="text-center text-xs font-medium text-gray-500 dark:text-slate-400 py-2">
-                      {day}
-                    </div>
-                  ))}
-                </div>
-                
-                <div className="grid grid-cols-7 gap-1">
-                  {monthDays.map((date, idx) => {
-                    const isCurrentMonth = date.getMonth() === currentMonth.getMonth()
-                    const isToday = isSameDay(date, today)
-                    const isInWeek = isDateInWeek(date)
-                    const isPast = date < today
-                    const hasSlots = getSlotsForDate(date).length > 0
-                    
-                    return (
-                      <button
-                        key={idx}
-                        onClick={() => !isPast && handleDateClick(date)}
-                        disabled={isPast}
-                        className={`
-                          aspect-square p-2 text-sm rounded-lg transition-colors
-                          ${!isCurrentMonth ? 'text-gray-300 dark:text-slate-600' : 'text-gray-700 dark:text-slate-300'}
-                          ${isPast ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20'}
-                          ${isToday && isCurrentMonth ? 'bg-blue-100 dark:bg-blue-900/30 font-bold' : ''}
-                          ${isInWeek && isCurrentMonth && !isToday ? 'bg-blue-50 dark:bg-blue-900/20' : ''}
-                          ${hasSlots && isCurrentMonth && !isPast ? 'ring-1 ring-blue-200 dark:ring-blue-800' : ''}
-                        `}
-                      >
-                        {date.getDate()}
-                      </button>
-                    )
-                  })}
-                </div>
+function SlotGrid({ slots, showLocal, onPick }: { slots: ConsultationSlot[]; showLocal: boolean; onPick: (s: ConsultationSlot) => void }) {
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      {slots.map((s) => (
+        <SlotButton key={s._id} slot={s} showLocal={showLocal} onPick={onPick} />
+      ))}
+    </div>
+  )
+}
+
+function DayList({
+  day,
+  slots,
+  showLocal,
+  onPick,
+  onClear,
+}: {
+  day: string
+  slots: ConsultationSlot[]
+  showLocal: boolean
+  onPick: (s: ConsultationSlot) => void
+  onClear: () => void
+}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h3 className="font-serif text-2xl font-medium text-ink">{formatDay(day)}</h3>
+        <button type="button" onClick={onClear} className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+          Show all available times
+        </button>
+      </div>
+      {slots.length ? (
+        <SlotGrid slots={slots} showLocal={showLocal} onPick={onPick} />
+      ) : (
+        <p className="mt-6 rounded-2xl border border-dashed border-line bg-paper/60 px-6 py-8 text-center text-muted">
+          No times are open on this day. Pick a day marked with a dot, or see all available times.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function WeekView({
+  weekStart,
+  onWeek,
+  canGoBack,
+  byDay,
+  todayKey,
+  showLocal,
+  onPick,
+}: {
+  weekStart: Date
+  onWeek: (n: number) => void
+  canGoBack: boolean
+  byDay: Map<string, ConsultationSlot[]>
+  todayKey: string
+  showLocal: boolean
+  onPick: (s: ConsultationSlot) => void
+}) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  const empty = days.every((d) => !(byDay.get(localDay(d)) || []).length)
+  return (
+    <div>
+      <div className="flex items-center justify-between rounded-full border border-line bg-paper px-2 py-1.5">
+        <button
+          type="button"
+          aria-label="Previous week"
+          disabled={!canGoBack}
+          onClick={() => onWeek(-1)}
+          className="rounded-full p-1.5 text-muted transition hover:bg-white hover:text-ink disabled:opacity-30"
+        >
+          <ChevronLeft size={18} />
+        </button>
+        <span className="text-sm font-medium text-ink">
+          {days[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} –{' '}
+          {days[6].toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+        </span>
+        <button
+          type="button"
+          aria-label="Next week"
+          onClick={() => onWeek(1)}
+          className="rounded-full p-1.5 text-muted transition hover:bg-white hover:text-ink"
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
+
+      <div className="mt-6 grid gap-3 lg:grid-cols-7">
+        {days.map((d) => {
+          const key = localDay(d)
+          const list = byDay.get(key) || []
+          const past = key < todayKey
+          return (
+            <div key={key} className="flex gap-4 border-b border-line pb-3 lg:flex-col lg:gap-2 lg:border-b-0 lg:pb-0">
+              <div className={`w-14 shrink-0 text-center lg:w-auto lg:border-b lg:pb-2 ${key === todayKey ? 'lg:border-primary' : 'lg:border-line'}`}>
+                <p className="font-mono text-[10.5px] uppercase tracking-registry text-muted">
+                  {d.toLocaleDateString('en-GB', { weekday: 'short' })}
+                </p>
+                <p className={`tnum mt-0.5 font-serif text-xl ${past ? 'text-ink/30' : 'text-ink'}`}>{d.getDate()}</p>
               </div>
-            </div>
-
-            {/* Right: Time Slots View */}
-            <div className="lg:col-span-2">
-              <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-4">
-                {/* View Mode Toggle */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setViewMode('week')}
-                      className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                        viewMode === 'week'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600'
-                      }`}
-                    >
-                      Week View
-                    </button>
-                    <button
-                      onClick={() => setViewMode('date')}
-                      className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                        viewMode === 'date'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600'
-                      }`}
-                    >
-                      Date View
-                    </button>
-                  </div>
-                  {viewMode === 'date' && selectedDate && (
-                    <button
-                      onClick={() => {
-                        setViewMode('week')
-                        setSelectedDate(null)
-                      }}
-                      className="px-3 py-1.5 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100"
-                    >
-                      Clear Selection
-                    </button>
-                  )}
-                </div>
-
-                {viewMode === 'week' ? (
-                  <>
-                    {/* Week Navigation */}
-                    <div className="flex items-center justify-between mb-4">
-                      <button
-                        onClick={() => navigateWeek('prev')}
-                        className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-                      >
-                        <ChevronLeft className="w-5 h-5 text-gray-600 dark:text-slate-400" />
-                      </button>
-                      <div className="text-sm font-medium text-gray-700 dark:text-slate-300">
-                        {weekDays[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - {weekDays[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </div>
-                      <button
-                        onClick={() => navigateWeek('next')}
-                        className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-                      >
-                        <ChevronRight className="w-5 h-5 text-gray-600 dark:text-slate-400" />
-                      </button>
+              <div className="flex flex-1 flex-wrap gap-2 lg:flex-col">
+                {list.length && !past ? (
+                  list.map((s) => (
+                    <div key={s._id} className="w-[calc(50%-0.25rem)] sm:w-28 lg:w-full">
+                      <SlotButton slot={s} showLocal={showLocal} onPick={onPick} compact />
                     </div>
-
-                    {/* Week Days with Time Slots */}
-                    <div className="grid grid-cols-7 gap-4">
-                      {weekDays.map((date, dayIdx) => {
-                        const dateSlots = getSlotsForDate(date)
-                        const isToday = isSameDay(date, today)
-                        const isPast = date < today
-                        
-                        return (
-                          <div key={dayIdx} className="flex flex-col items-center">
-                            {/* Day Header */}
-                            <div className={`w-full text-center mb-2 pb-2 ${isToday ? 'border-b-2 border-blue-600' : 'border-b border-gray-200 dark:border-slate-700'}`}>
-                              <div className={`text-xs font-medium ${isToday ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-slate-400'}`}>
-                                {dayNames[date.getDay()]}
-                              </div>
-                              <div className={`text-lg font-semibold mt-1 ${isToday ? 'text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-full w-8 h-8 flex items-center justify-center mx-auto' : 'text-gray-900 dark:text-slate-100'}`}>
-                                {date.getDate()}
-                              </div>
-                            </div>
-                            
-                            {/* Time Slots */}
-                            <div className="w-full space-y-1 min-h-[200px]">
-                              {isPast ? (
-                                <div className="text-xs text-gray-400 dark:text-slate-500 text-center py-2">—</div>
-                              ) : dateSlots.length === 0 ? (
-                                <div className="text-xs text-gray-400 dark:text-slate-500 text-center py-2">—</div>
-                              ) : (
-                                dateSlots.map((slot) => (
-                                  <button
-                                    key={slot._id}
-                                    onClick={() => handleSlotSelect(slot)}
-                                    className="w-full px-4 py-3 text-sm bg-white dark:bg-slate-800 border-2 border-blue-200 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-xl hover:bg-gradient-to-br hover:from-blue-50 hover:to-indigo-50 dark:hover:from-blue-900/30 dark:hover:to-indigo-900/30 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition-all duration-200 font-semibold transform hover:scale-105"
-                                  >
-                                    <div className="flex items-center justify-center gap-1.5">
-                                      <Clock className="w-3.5 h-3.5" />
-                                      <span>{formatTime24(slot.startTime)}</span>
-                                    </div>
-                                  </button>
-                                ))
-                              )}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </>
+                  ))
                 ) : (
-                  <>
-                    {/* Date-wise View */}
-                    {selectedDate ? (
-                      <div>
-                        <div className="mb-4 pb-3 border-b border-gray-200 dark:border-slate-700">
-                          <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100">
-                            {selectedDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                          </h3>
-                        </div>
-                        {(() => {
-                          const dateSlots = getSlotsForDate(selectedDate)
-                          return dateSlots.length === 0 ? (
-                            <div className="text-center py-12 text-gray-500 dark:text-slate-400">
-                              <Calendar className="mx-auto mb-4 text-gray-400" size={48} />
-                              <p>No available slots for this date.</p>
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                              {dateSlots.map((slot) => (
-                                <button
-                                  key={slot._id}
-                                  onClick={() => handleSlotSelect(slot)}
-                                  className="group relative px-5 py-4 bg-white dark:bg-slate-800 border-2 border-blue-200 dark:border-blue-700 rounded-2xl hover:border-blue-500 dark:hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/20 dark:hover:shadow-blue-500/10 transition-all duration-300 transform hover:-translate-y-1"
-                                >
-                                  <div className="flex flex-col items-center text-center space-y-1.5">
-                                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 group-hover:bg-blue-200 dark:group-hover:bg-blue-800/50 transition-colors">
-                                      <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                    </div>
-                                    <div className="font-bold text-base text-blue-700 dark:text-blue-300 group-hover:text-blue-800 dark:group-hover:text-blue-200">
-                                      {formatTime(slot.startTime)}
-                                    </div>
-                                    <div className="text-xs font-medium text-gray-500 dark:text-slate-400">
-                                      {formatTime(slot.endTime)}
-                                    </div>
-                                  </div>
-                                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-blue-500/0 to-indigo-500/0 group-hover:from-blue-500/5 group-hover:to-indigo-500/5 transition-opacity opacity-0 group-hover:opacity-100 pointer-events-none"></div>
-                                </button>
-                              ))}
-                            </div>
-                          )
-                        })()}
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="mb-4 pb-3 border-b border-gray-200 dark:border-slate-700">
-                          <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100">Available Slots by Date</h3>
-                        </div>
-                        {(() => {
-                          const groupedSlots = groupSlotsByDate()
-                          return groupedSlots.length === 0 ? (
-                            <div className="text-center py-12 text-gray-500 dark:text-slate-400">
-                              <Calendar className="mx-auto mb-4 text-gray-400" size={48} />
-                              <p>No available slots found.</p>
-                            </div>
-                          ) : (
-                            <div className="space-y-6">
-                              {groupedSlots.map(({ date, slots }) => (
-                                <div key={date.toISOString()} className="border-b border-gray-200 dark:border-slate-700 pb-4 last:border-b-0">
-                                  <div className="mb-3">
-                                    <h4 className="text-md font-semibold text-gray-900 dark:text-slate-100">
-                                      {date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                                    </h4>
-                                  </div>
-                                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                                    {slots.map((slot) => (
-                                      <button
-                                        key={slot._id}
-                                        onClick={() => handleSlotSelect(slot)}
-                                        className="group relative px-5 py-4 bg-white dark:bg-slate-800 border-2 border-blue-200 dark:border-blue-700 rounded-2xl hover:border-blue-500 dark:hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/20 dark:hover:shadow-blue-500/10 transition-all duration-300 transform hover:-translate-y-1"
-                                      >
-                                        <div className="flex flex-col items-center text-center space-y-1.5">
-                                          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 group-hover:bg-blue-200 dark:group-hover:bg-blue-800/50 transition-colors">
-                                            <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                          </div>
-                                          <div className="font-bold text-base text-blue-700 dark:text-blue-300 group-hover:text-blue-800 dark:group-hover:text-blue-200">
-                                            {formatTime(slot.startTime)}
-                                          </div>
-                                        </div>
-                                        <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-blue-500/0 to-indigo-500/0 group-hover:from-blue-500/5 group-hover:to-indigo-500/5 transition-opacity opacity-0 group-hover:opacity-100 pointer-events-none"></div>
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )
-                        })()}
-                      </div>
-                    )}
-                  </>
+                  <span className="self-center text-sm text-ink/25 lg:self-auto lg:text-center">—</span>
                 )}
               </div>
             </div>
-          </div>
-        )}
+          )
+        })}
       </div>
 
-      {/* Footer */}
-      <div className="border-t border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 mt-12">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-sm text-gray-500 dark:text-slate-400">
-          Powered by <span className="text-blue-600 dark:text-blue-400">EuProximaX Consultation Booking System</span>
+      {empty && (
+        <p className="mt-6 text-center text-sm text-muted">
+          No times open this week.{' '}
+          <button type="button" onClick={() => onWeek(1)} className="font-medium text-primary underline-offset-2 hover:underline">
+            Try next week
+          </button>
+        </p>
+      )}
+    </div>
+  )
+}
+
+function SlotSkeleton() {
+  return (
+    <div className="space-y-8" aria-busy="true" aria-label="Loading available times">
+      {[0, 1].map((g) => (
+        <div key={g}>
+          <div className="h-3 w-48 animate-pulse rounded bg-paper-deep" />
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-12 animate-pulse rounded-xl bg-paper-deep" />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Shown when no consultation times are open: never a dead end. */
+function NoTimes() {
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-line bg-paper/60 p-8 sm:p-10">
+      <div aria-hidden className="bg-grid absolute inset-0" />
+      <div className="relative">
+        <p className="font-mono text-[11px] uppercase tracking-registry text-accent-600">No times open right now</p>
+        <h3 className="mt-3 max-w-lg font-serif text-3xl font-medium leading-tight text-ink">
+          We’d still like to hear from you.
+        </h3>
+        <p className="mt-3 max-w-lg leading-relaxed text-muted">
+          There are no consultation times open online at the moment. Call or email us to arrange a time, or send a short summary
+          of your idea for a free patentability check.
+        </p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <a href={CONTACT.phoneHref} className="btn-primary px-6 py-3.5">
+            <Phone size={16} /> {CONTACT.phone}
+          </a>
+          <a href={`mailto:${CONTACT.email}?subject=${encodeURIComponent('Consultation request')}`} className="btn-secondary px-6 py-3.5">
+            <Mail size={16} /> {CONTACT.email}
+          </a>
+          <Link to="/#check" className="inline-flex items-center gap-2 px-2 py-3.5 font-medium text-primary underline-offset-4 hover:underline sm:ml-2">
+            Free patentability check <ArrowRight size={16} />
+          </Link>
         </div>
       </div>
+    </div>
+  )
+}
+
+const inputClass = (invalid: boolean) =>
+  `h-12 w-full rounded-xl border bg-white px-4 text-[15px] text-ink placeholder:text-ink/35 transition focus:outline-none focus:ring-4 ${
+    invalid ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/10' : 'border-line focus:border-primary-400 focus:ring-primary/10'
+  }`
+
+function FieldError({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm text-danger-700">
+      <AlertCircle size={14} className="shrink-0" /> {children}
+    </p>
+  )
+}
+
+function Field({
+  id,
+  label,
+  value,
+  onChange,
+  onBlur,
+  error,
+  hint,
+  type = 'text',
+  placeholder,
+  autoComplete,
+  className = '',
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (v: string) => void
+  onBlur: () => void
+  error?: string
+  hint?: string
+  type?: string
+  placeholder?: string
+  autoComplete?: string
+  className?: string
+}) {
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
+        {label} <span className="text-accent-600">*</span>
+      </label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        className={inputClass(!!error)}
+      />
+      {error ? (
+        <div id={`${id}-error`}>
+          <FieldError>{error}</FieldError>
+        </div>
+      ) : (
+        hint && (
+          <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">
+            {hint}
+          </p>
+        )
+      )}
     </div>
   )
 }

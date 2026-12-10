@@ -10,36 +10,23 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 
-const STORAGE_KEY = 'theme'
-
+/**
+ * The public site uses the light "Registry" design only. It used to follow the visitor's
+ * system dark-mode preference with no toggle and only partial dark styling, which left
+ * dark-mode visitors with a half-dark site. We now always start in light mode; the
+ * context API is kept so a proper dark theme can be added later without touching callers.
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>('light')
 
-  // Load initial theme from storage or system preference
   useEffect(() => {
-    const stored = (localStorage.getItem(STORAGE_KEY) as Theme | null) || null
-    if (stored) {
-      setTheme(stored)
-      return
-    }
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-    setTheme(prefersDark ? 'dark' : 'light')
-  }, [])
-
-  // Apply theme to <html> class and persist
-  useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'dark') {
-      root.classList.add('dark')
-    } else {
-      root.classList.remove('dark')
-    }
-    localStorage.setItem(STORAGE_KEY, theme)
+    document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
 
-  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
-
-  const value = useMemo(() => ({ theme, toggleTheme, setTheme }), [theme])
+  const value = useMemo(
+    () => ({ theme, setTheme, toggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) }),
+    [theme]
+  )
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
@@ -48,5 +35,3 @@ export function useTheme() {
   if (!ctx) throw new Error('useTheme must be used within ThemeProvider')
   return ctx
 }
-
-

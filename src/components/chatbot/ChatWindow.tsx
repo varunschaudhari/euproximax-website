@@ -243,11 +243,9 @@ const ChatWindow: React.FC = () => {
       {!isOpen && (
         <button
           onClick={toggleChat}
-          className="fixed bottom-6 right-6 w-16 h-16 bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-600 text-white rounded-full shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 hover:scale-110 active:scale-95 flex items-center justify-center z-[9999] group"
+          className="fixed bottom-4 right-4 h-14 w-14 sm:bottom-6 sm:right-6 sm:w-16 sm:h-16 bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 text-white rounded-full shadow-2xl hover:shadow-primary/40 transition-all duration-300 hover:scale-110 active:scale-95 flex items-center justify-center z-[9999] group"
           aria-label="Open chat"
         >
-          {/* Pulse animation ring */}
-          <span className="absolute inset-0 rounded-full bg-blue-500 animate-ping opacity-75 group-hover:opacity-100"></span>
           
           {/* Main button content */}
           <div className="relative z-10 flex items-center justify-center">
@@ -262,7 +260,7 @@ const ChatWindow: React.FC = () => {
           )}
 
           {/* Glow effect */}
-          <span className="absolute inset-0 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 opacity-0 group-hover:opacity-20 blur-xl transition-opacity duration-300"></span>
+          <span className="absolute inset-0 rounded-full bg-gradient-to-br from-accent-300 to-accent-500 opacity-0 group-hover:opacity-20 blur-xl transition-opacity duration-300"></span>
         </button>
       )}
 
@@ -271,14 +269,14 @@ const ChatWindow: React.FC = () => {
         <div
           onClick={isMinimized ? toggleChat : undefined}
           className={`fixed bottom-6 right-6 w-[420px] max-w-[calc(100vw-3rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200/50 dark:border-slate-700/50 backdrop-blur-xl flex flex-col z-[9999] transition-all duration-300 overflow-hidden ${
-            isMinimized ? 'h-16 cursor-pointer hover:shadow-blue-500/20' : 'h-[650px] max-h-[calc(100vh-3rem)]'
+            isMinimized ? 'h-16 cursor-pointer hover:shadow-primary/20' : 'h-[650px] max-h-[calc(100vh-3rem)]'
           }`}
           style={{
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(255, 255, 255, 0.05)'
           }}
         >
           {/* Header */}
-          <div className="bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-600 text-white px-5 py-4 rounded-t-2xl flex items-center justify-between flex-shrink-0 shadow-lg">
+          <div className="bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 text-white px-5 py-4 rounded-t-2xl flex items-center justify-between flex-shrink-0 shadow-lg">
             <div className="flex items-center gap-3">
               <div className="relative">
                 <div className="w-11 h-11 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-lg border border-white/30">
@@ -290,7 +288,7 @@ const ChatWindow: React.FC = () => {
               <div>
                 <h3 className="font-bold text-lg tracking-tight">Nexa AI</h3>
                 {!isMinimized && (
-                  <p className="text-xs text-blue-100/90 font-medium">Patent Novelty Assistant</p>
+                  <p className="text-xs text-primary-100/90 font-medium">Patent Novelty Assistant</p>
                 )}
               </div>
             </div>

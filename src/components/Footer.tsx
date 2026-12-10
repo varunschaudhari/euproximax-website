@@ -1,262 +1,148 @@
 import { Link } from 'react-router-dom'
-import { Mail, MapPin, Phone, Facebook, Twitter, Linkedin, Instagram, ArrowRight } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { ArrowUpRight, Linkedin, Mail, MapPin, Phone } from 'lucide-react'
+import { CONTACT } from '../content/site'
+import { ENGINEERING_SERVICES } from '../content/services'
 import { handleImageError } from '../utils/imageErrorHandler'
 
+type FooterLink = { to: string; label: string; external?: boolean }
+
+const COLUMNS: { title: string; links: FooterLink[] }[] = [
+  {
+    title: 'Patents',
+    links: [
+      { to: '/services/patent', label: 'Patent filing' },
+      { to: '/services/patent#journey', label: 'Filing journey' },
+      { to: '/services/patent#fees', label: 'Fees' },
+      { to: '/services/patent#check', label: 'Free patentability check' },
+      { to: '/services/patent#faq', label: 'FAQ' },
+    ],
+  },
+  {
+    title: 'Idea to market',
+    links: ENGINEERING_SERVICES.map((s) => ({ to: s.path, label: s.name })),
+  },
+  {
+    title: 'Company',
+    links: [
+      { to: '/about', label: 'About us' },
+      { to: '/story', label: 'Patent stories' },
+      { to: '/blogs', label: 'Articles' },
+      { to: '/event-gallery', label: 'Events' },
+      { to: '/video-gallery', label: 'Videos' },
+      { to: '/contact', label: 'Contact' },
+    ],
+  },
+  {
+    title: 'Clients',
+    links: [
+      { to: '/consultation', label: 'Book a consultation' },
+      { to: '/apply', label: 'Start an application' },
+      { to: CONTACT.portalLogin, label: 'Client login', external: true },
+    ],
+  },
+]
+
+const LEGAL: FooterLink[] = [
+  { to: '/terms', label: 'Terms' },
+  { to: '/privacy', label: 'Privacy' },
+  { to: '/refund-policy', label: 'Cancellation & refunds' },
+  { to: '/shipping-policy', label: 'Delivery' },
+]
+
 export default function Footer() {
-  const quickLinks = [
-    { to: '/about', label: 'About Us' },
-    { to: '/services', label: 'Services' },
-    { to: '/story', label: 'Story' },
-    { to: '/consultation', label: 'Book Free Consultation' },
-    { to: '/contact', label: 'Contact' },
-  ]
-
-  const services = [
-    { to: '/services/patent', label: 'Patent Services' },
-    { to: '/services/industrial-design', label: 'Industrial Design' },
-    { to: '/services/prototyping', label: 'Prototyping' },
-    { to: '/services/electronic', label: 'Electronic Design' },
-    { to: '/services/mechanical', label: 'Mechanical Design' },
-    { to: '/services/packaging', label: 'Packaging Design' },
-  ]
-
-  const resources = [
-    { to: '/event-gallery', label: 'Event Gallery' },
-    { to: '/video-gallery', label: 'Video Gallery' },
-    { to: '/blogs', label: 'Blogs' },
-  ]
-
-  const legalLinks = [
-    { to: '/terms', label: 'Terms of Service' },
-    { to: '/privacy', label: 'Privacy Policy' },
-    { to: '/refund-policy', label: 'Cancellation & Refund Policy' },
-    { to: '/shipping-policy', label: 'Shipping & Delivery Policy' },
-  ]
-
-  const socialLinks = [
-    { icon: Facebook, href: '#', label: 'Facebook' },
-    { icon: Twitter, href: '#', label: 'Twitter' },
-    { icon: Linkedin, href: 'https://www.linkedin.com/company/euproximax/', label: 'LinkedIn' },
-    { icon: Instagram, href: '#', label: 'Instagram' },
-  ]
-
   return (
-    <footer className="relative bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white mt-auto overflow-hidden">
-      {/* Subtle background pattern */}
-      <div className="absolute inset-0 opacity-5">
-        <div className="absolute inset-0" style={{
-          backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.15) 1px, transparent 0)',
-          backgroundSize: '20px 20px'
-        }}></div>
-      </div>
-
-      <div className="container-custom relative z-10">
-        {/* Main Footer Content */}
-        <div className="py-20">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 lg:gap-16">
-            {/* Company Info - Takes 2 columns on large screens */}
-            <div className="lg:col-span-2">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5 }}
-              >
-                <div className="mb-8">
-                  <img
-                    src="/logo.png"
-                    alt="EuProximaX Logo"
-                    className="h-14 w-auto object-contain filter brightness-0 invert mb-6"
-                    onError={handleImageError}
-                  />
-                  {/* <h3 className="text-2xl font-bold mb-4 bg-gradient-to-r from-primary via-secondary to-primary bg-clip-text text-transparent">
-                    EuProximaX
-                  </h3> */}
-                  <p className="text-gray-400 leading-relaxed mb-8 max-w-md text-sm">
-                    Global IP & Innovation Platform. Empowering innovators to protect their ideas and transform them into reality.
-                  </p>
-                </div>
-
-                {/* Contact Information */}
-                <div className="space-y-4 mb-8">
-                  <a
-                    href="mailto:contact@euproximax.com"
-                    className="flex items-center space-x-3 text-gray-300 hover:text-primary transition-all group"
-                  >
-                    <div className="p-2.5 bg-primary/10 rounded-lg group-hover:bg-primary/20 transition-colors">
-                      <Mail size={16} className="text-primary" />
-                    </div>
-                    <span className="text-sm">contact@euproximax.com</span>
-                  </a>
-                  <a
-                    href="tel:+919270536828"
-                    className="flex items-center space-x-3 text-gray-300 hover:text-primary transition-all group"
-                  >
-                    <div className="p-2.5 bg-primary/10 rounded-lg group-hover:bg-primary/20 transition-colors">
-                      <Phone size={16} className="text-primary" />
-                    </div>
-                    <span className="text-sm">+91 9270536828</span>
-                  </a>
-                  <div className="flex items-start space-x-3 text-gray-300">
-                    <div className="p-2.5 bg-secondary/10 rounded-lg mt-0.5">
-                      <MapPin size={16} className="text-secondary" />
-                    </div>
-                    <div className="text-sm leading-relaxed">
-                      <p className="font-medium text-white mb-1">Keshav Nagar, Behind Philosophy Center</p>
-                      <p className="text-gray-400">Keshav Nagar (Rural), Amalner</p>
-                      <p className="text-gray-400">Jalgaon, 425401, India</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Social Media */}
-                <div>
-                  <h4 className="text-xs font-semibold text-gray-400 mb-4 uppercase tracking-wider">Connect With Us</h4>
-                  <div className="flex items-center space-x-3">
-                    {socialLinks.map((social, index) => {
-                      const Icon = social.icon
-                      return (
-                        <motion.a
-                          key={social.label}
-                          href={social.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          initial={{ opacity: 0, scale: 0.8 }}
-                          whileInView={{ opacity: 1, scale: 1 }}
-                          viewport={{ once: true }}
-                          transition={{ delay: index * 0.1 }}
-                          whileHover={{ scale: 1.1, y: -2 }}
-                          whileTap={{ scale: 0.95 }}
-                          className="p-2.5 bg-gray-800/50 hover:bg-gradient-to-br hover:from-primary hover:to-secondary rounded-lg transition-all backdrop-blur-sm border border-gray-800 hover:border-primary/50"
-                          aria-label={social.label}
-                        >
-                          <Icon size={18} className="text-gray-400 group-hover:text-white transition-colors" />
-                        </motion.a>
-                      )
-                    })}
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-
-            {/* Quick Links */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1, duration: 0.5 }}
-            >
-              <h4 className="text-sm font-bold text-white mb-6 relative inline-block">
-                Quick Links
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-transparent"></span>
-              </h4>
-              <ul className="space-y-3">
-                {quickLinks.map((link) => (
-                  <li key={link.to}>
-                    <Link
-                      to={link.to}
-                      className="flex items-center text-gray-400 hover:text-primary transition-all group text-sm"
-                    >
-                      <ArrowRight size={14} className="mr-2 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
-                      <span>{link.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-
-            {/* Services & Resources */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.2, duration: 0.5 }}
-            >
-              <h4 className="text-sm font-bold text-white mb-6 relative inline-block">
-                Services
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-transparent"></span>
-              </h4>
-              <ul className="space-y-3 mb-8">
-                {services.map((service) => (
-                  <li key={service.to}>
-                    <Link
-                      to={service.to}
-                      className="flex items-center text-gray-400 hover:text-primary transition-all group text-sm"
-                    >
-                      <ArrowRight size={14} className="mr-2 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
-                      <span>{service.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-
-              <h4 className="text-sm font-bold text-white mb-6 relative inline-block mt-8">
-                Resources
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-transparent"></span>
-              </h4>
-              <ul className="space-y-3">
-                {resources.map((resource) => (
-                  <li key={resource.to}>
-                    <Link
-                      to={resource.to}
-                      className="flex items-center text-gray-400 hover:text-primary transition-all group text-sm"
-                    >
-                      <ArrowRight size={14} className="mr-2 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
-                      <span>{resource.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-
-            {/* Legal */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.3, duration: 0.5 }}
-            >
-              <h4 className="text-sm font-bold text-white mb-6 relative inline-block">
-                Legal
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary to-transparent"></span>
-              </h4>
-              <ul className="space-y-3">
-                {legalLinks.map((link) => (
-                  <li key={link.to}>
-                    <Link
-                      to={link.to}
-                      className="flex items-center text-gray-400 hover:text-primary transition-all group text-sm"
-                    >
-                      <ArrowRight size={14} className="mr-2 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
-                      <span>{link.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-          </div>
-        </div>
-
-        {/* Bottom Bar */}
-        <div className="border-t border-gray-800/50 py-8">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-gray-500 text-sm">
-              &copy; {new Date().getFullYear()} EuProximaX Innovation Services. All rights reserved.
+    <footer className="mt-auto bg-primary-950 text-white/65">
+      <div className="container-custom">
+        <div className="grid gap-14 py-16 lg:grid-cols-12 lg:gap-10 lg:py-20">
+          {/* Brand + contact */}
+          <div className="lg:col-span-4">
+            <Link to="/" aria-label="EuProximaX home" className="inline-block">
+              <img
+                src="/logo.png"
+                alt="EuProximaX Innovation Services"
+                className="h-16 w-auto object-contain"
+                onError={handleImageError}
+              />
+            </Link>
+            <p className="mt-6 max-w-sm leading-relaxed">
+              Patent search, drafting and filing for inventors, startups and companies, with the engineering support
+              to take an idea all the way to market.
             </p>
-            <div className="flex items-center space-x-2 text-sm text-gray-500">
-              <span>Made with</span>
-              <motion.span
-                animate={{ scale: [1, 1.2, 1] }}
-                transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 2 }}
-                className="text-red-500"
-              >
-                ❤️
-              </motion.span>
-              <span>for innovators</span>
-            </div>
+
+            <ul className="mt-8 space-y-3 text-sm">
+              <li>
+                <a href={`mailto:${CONTACT.email}`} className="inline-flex items-center gap-3 hover:text-white">
+                  <Mail size={15} className="text-accent-300" /> {CONTACT.email}
+                </a>
+              </li>
+              <li>
+                <a href={CONTACT.phoneHref} className="inline-flex items-center gap-3 hover:text-white">
+                  <Phone size={15} className="text-accent-300" /> {CONTACT.phone}
+                </a>
+              </li>
+              <li className="flex gap-3">
+                <MapPin size={15} className="mt-0.5 shrink-0 text-accent-300" />
+                <address className="not-italic leading-relaxed">
+                  {CONTACT.addressLines.map((l) => (
+                    <span key={l} className="block">
+                      {l}
+                    </span>
+                  ))}
+                </address>
+              </li>
+            </ul>
+
+            <a
+              href={CONTACT.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-8 inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm text-white/80 transition hover:border-white/40 hover:text-white"
+            >
+              <Linkedin size={15} /> Follow us on LinkedIn
+            </a>
           </div>
+
+          {/* Link columns */}
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-4 lg:col-span-8">
+            {COLUMNS.map((col) => (
+              <div key={col.title}>
+                <p className="font-mono text-[10px] uppercase tracking-registry text-accent-300">{col.title}</p>
+                <ul className="mt-5 space-y-3 text-sm">
+                  {col.links.map((l) => (
+                    <li key={l.to}>
+                      {l.external ? (
+                        <a href={l.to} className="inline-flex items-center gap-1 hover:text-white">
+                          {l.label} <ArrowUpRight size={12} />
+                        </a>
+                      ) : (
+                        <Link to={l.to} className="hover:text-white">
+                          {l.label}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
         </div>
+
+        <div className="flex flex-col gap-4 border-t border-white/10 py-8 text-xs md:flex-row md:items-center md:justify-between">
+          <p>© {new Date().getFullYear()} EuProximaX Innovation Services. All rights reserved.</p>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2">
+            {LEGAL.map((l) => (
+              <li key={l.to}>
+                <Link to={l.to} className="hover:text-white">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="pb-8 text-[11px] leading-relaxed text-white/40">
+          The information on this website is general in nature and is not legal advice. Speak to us about your specific
+          situation before acting on it.
+        </p>
       </div>
     </footer>
   )

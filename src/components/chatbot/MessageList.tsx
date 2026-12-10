@@ -73,13 +73,13 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, noveltyAn
           <div className="flex justify-start mb-4">
             <div className="bg-white dark:bg-slate-800 rounded-2xl rounded-tl-sm px-5 py-4 border border-gray-200/80 dark:border-slate-700/80 shadow-sm">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center flex-shrink-0 shadow-md">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary-600 to-primary-900 flex items-center justify-center flex-shrink-0 shadow-md">
                   <span className="text-white text-xs font-bold">NX</span>
                 </div>
                 <div className="flex gap-1.5">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  <div className="w-2 h-2 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
                 </div>
               </div>
             </div>

@@ -54,7 +54,7 @@ const UserInfoForm: React.FC<UserInfoFormProps> = ({ onSubmit, initialData }) =>
   }
 
   return (
-    <div className="p-4 border-b border-gray-200 bg-gradient-to-br from-blue-50 to-indigo-50">
+    <div className="p-4 border-b border-gray-200 bg-gradient-to-br from-primary-50 to-paper">
       <h3 className="text-sm font-semibold text-gray-800 mb-3">Please provide your contact information</h3>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
@@ -69,7 +69,7 @@ const UserInfoForm: React.FC<UserInfoFormProps> = ({ onSubmit, initialData }) =>
               setName(e.target.value)
               if (errors.name) setErrors({ ...errors, name: undefined })
             }}
-            className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+            className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400 ${
               errors.name ? 'border-red-300' : 'border-gray-300'
             }`}
             placeholder="Enter your full name"
@@ -89,7 +89,7 @@ const UserInfoForm: React.FC<UserInfoFormProps> = ({ onSubmit, initialData }) =>
               setEmail(e.target.value)
               if (errors.email) setErrors({ ...errors, email: undefined })
             }}
-            className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+            className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400 ${
               errors.email ? 'border-red-300' : 'border-gray-300'
             }`}
             placeholder="your.email@example.com"
@@ -109,7 +109,7 @@ const UserInfoForm: React.FC<UserInfoFormProps> = ({ onSubmit, initialData }) =>
               setMobile(e.target.value)
               if (errors.mobile) setErrors({ ...errors, mobile: undefined })
             }}
-            className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+            className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400 ${
               errors.mobile ? 'border-red-300' : 'border-gray-300'
             }`}
             placeholder="+1 234 567 8900"
@@ -119,7 +119,7 @@ const UserInfoForm: React.FC<UserInfoFormProps> = ({ onSubmit, initialData }) =>
 
         <button
           type="submit"
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2 px-4 rounded-lg transition-colors shadow-sm hover:shadow-md"
+          className="w-full bg-primary hover:bg-primary-800 text-white text-sm font-semibold py-2 px-4 rounded-lg transition-colors shadow-sm hover:shadow-md"
         >
           Continue to Chat
         </button>

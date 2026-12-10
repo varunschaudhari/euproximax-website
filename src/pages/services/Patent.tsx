@@ -1,269 +1,220 @@
-import { motion } from 'framer-motion'
-import { CheckCircle, ArrowRight, Search, FileText, Briefcase, Scale, Heart, ShoppingBag, Car, Cpu } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { ArrowRight, BadgeCheck, Car, ChevronRight, Cpu, HeartPulse, ShieldCheck, ShoppingBag, Sparkles, TrendingUp, Users } from 'lucide-react'
+import { JURISDICTIONS } from '../../content/site'
+import { PATENT_SERVICES } from '../../content/services'
+import { usePageMeta } from '../../hooks/usePageMeta'
+import { Reveal, SectionHeading } from '../../components/ui/Section'
+import FilingJourney from '../../components/sections/FilingJourney'
+import FeePackages from '../../components/sections/FeePackages'
+import PatentabilityCheck from '../../components/sections/PatentabilityCheck'
+import FaqSection from '../../components/sections/FaqSection'
+import CtaBand from '../../components/sections/CtaBand'
+import { Testimonials } from '../../components/sections/SocialProof'
+
+const EASE = [0.22, 1, 0.36, 1] as const
+
+const AT_A_GLANCE = [
+  { label: 'Jurisdictions', value: JURISDICTIONS.join(' · ') },
+  { label: 'Fees', value: 'Fixed written quote before work begins' },
+  { label: 'Confidentiality', value: 'NDA signed before full disclosure' },
+  { label: 'Progress', value: 'Every stage visible in your client portal' },
+  { label: 'First response', value: 'Usually within one business day' },
+]
+
+const BENEFITS = [
+  {
+    icon: ShieldCheck,
+    title: 'Stop copycats',
+    body: 'A granted patent gives you the exclusive right to make, use and sell your invention, typically for 20 years from filing.',
+  },
+  {
+    icon: TrendingUp,
+    title: 'Add value',
+    body: 'Patents are assets. They strengthen fundraising, open licensing income and make your business more valuable.',
+  },
+  {
+    icon: Users,
+    title: 'Know your market',
+    body: 'A proper search shows who else is working in your space, where the gaps are, and how to avoid costly disputes.',
+  },
+]
+
+const INDUSTRIES = [
+  { icon: HeartPulse, name: 'Medical devices' },
+  { icon: ShoppingBag, name: 'Consumer products' },
+  { icon: Car, name: 'Automotive' },
+  { icon: Cpu, name: 'Electronics' },
+  { icon: Sparkles, name: 'And many more' },
+]
 
 export default function Patent() {
-  const benefits = [
-    'Avoid costly legal disputes.',
-    'Identify potential competitors and market gaps.',
-    'Strengthen your IP strategy.',
-  ]
-
-  const services = [
-    {
-      icon: Search,
-      title: 'In-Depth Analysis',
-      description: 'In-depth analysis of existing patents, trademarks, and publications.',
-    },
-    {
-      icon: CheckCircle,
-      title: 'Patentability Assessment',
-      description: 'Evaluate if your invention is patent-worthy.',
-    },
-    {
-      icon: FileText,
-      title: 'Patent Drafting & Filing',
-      description: 'Professional documentation to meet legal standards.',
-    },
-    {
-      icon: Briefcase,
-      title: 'IP Strategy Consulting',
-      description: 'Build a strong, future-proof patent portfolio.',
-    },
-    {
-      icon: Scale,
-      title: 'Legal Support',
-      description: 'Guidance in case of disputes or infringement.',
-    },
-  ]
-
-  const industries = [
-    {
-      name: 'Medical Devices',
-      icon: Heart,
-      description: 'Healthcare innovation protection',
-    },
-    {
-      name: 'Consumer Products',
-      icon: ShoppingBag,
-      description: 'Retail and consumer goods',
-    },
-    {
-      name: 'Automotive',
-      icon: Car,
-      description: 'Vehicle and transportation tech',
-    },
-    {
-      name: 'Electronics',
-      icon: Cpu,
-      description: 'Electronic components and systems',
-    },
-  ]
+  usePageMeta(
+    'Patent Filing in India, US & PCT',
+    'Prior-art search, patentability opinions, patent drafting and filing in India, the United States and via PCT. Fixed written quotes and NDA before disclosure.'
+  )
 
   return (
-    <div className="min-h-screen bg-bg">
-      {/* Hero Section */}
-      <section className="relative py-20 md:py-32 overflow-hidden">
-        {/* Background Image */}
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-20"
-          style={{ backgroundImage: 'url(/patent-mindmap.jpg)' }}
-        ></div>
-        <div className="absolute inset-0 bg-gradient-to-br from-primary-900/10 via-primary-700/5 to-secondary-700/10"></div>
-        <div className="container-custom relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
+    <div>
+      {/* Hero */}
+      <section className="relative overflow-hidden bg-paper">
+        <div aria-hidden className="bg-grid absolute inset-0" />
+        <div className="container-custom relative grid gap-14 pb-20 pt-10 md:pt-14 lg:grid-cols-[1.15fr_1fr] lg:items-end lg:gap-16 lg:pb-28">
+          <div>
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-muted">
+              <Link to="/services" className="hover:text-ink">
+                Services
+              </Link>
+              <ChevronRight size={14} />
+              <span className="text-ink">Patent filing</span>
+            </nav>
+
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: EASE }}
+              className="eyebrow mt-12 flex items-center gap-3"
+            >
+              <span aria-hidden className="h-px w-8 bg-accent-500/60" />
+              Our core practice
+            </motion.p>
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.08, ease: EASE }}
+              className="mt-6 text-5xl font-medium leading-[1.03] tracking-[-0.02em] text-ink sm:text-6xl lg:text-7xl"
+            >
+              Patent research &amp; <em className="font-normal italic text-accent-600">protection.</em>
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.18, ease: EASE }}
+              className="mt-7 max-w-xl text-lg leading-relaxed text-muted md:text-xl"
+            >
+              We search what already exists, tell you honestly whether your invention can be protected, then draft
+              and file an application built to survive examination.
+            </motion.p>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.28, ease: EASE }}
+              className="mt-10 flex flex-col gap-3 sm:flex-row"
+            >
+              <Link to="/services/patent#check" className="btn-primary px-7 py-4 text-[15px]">
+                Check my idea, free <ArrowRight size={16} />
+              </Link>
+              <Link to="/services/patent#fees" className="btn-secondary px-7 py-4 text-[15px]">
+                See fee packages
+              </Link>
+            </motion.div>
+          </div>
+
+          <motion.aside
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            className="max-w-4xl mx-auto text-center"
+            transition={{ duration: 0.9, delay: 0.2, ease: EASE }}
+            className="rounded-2xl border border-line bg-white p-2 shadow-paper"
           >
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-text mb-6">
-              Patent Research <br />& Protection
-            </h1>
-            <h2 className="text-2xl md:text-3xl font-semibold text-primary mb-6">
-              Safeguard Your Innovation — Protect What You Create
-            </h2>
-            <p className="text-lg md:text-xl text-gray-600 mb-8 leading-relaxed max-w-3xl mx-auto">
-              Patents give you exclusive rights to your invention and shield your business from copycats.
-              Our expert team conducts thorough research, ensures novelty, and provides strategic filing
-              and protection services, so your innovation stays uniquely yours.
-            </p>
-            <div className="flex flex-wrap justify-center gap-4 mb-10">
-              {benefits.map((benefit, index) => (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 + index * 0.1 }}
-                  className="flex items-center space-x-2 bg-card px-4 py-2 rounded-lg shadow-soft"
-                >
-                  <CheckCircle className="text-success flex-shrink-0" size={20} />
-                  <span className="text-text">{benefit}</span>
-                </motion.div>
-              ))}
-            </div>
-            <Link
-              to="/contact?subject=patent"
-              className="inline-flex items-center px-8 py-4 bg-accent text-white rounded-xl font-semibold hover:bg-accent-700 transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-105 text-lg"
-            >
-              Enquire About Patent Registration <ArrowRight className="ml-2" size={20} />
-            </Link>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Services Section */}
-      <section className="section-padding bg-surface">
-        <div className="container-custom">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <p className="text-lg md:text-xl text-gray-600 mb-4">Our Services Include</p>
-            <h2 className="text-4xl md:text-5xl font-bold text-text mb-6">
-              Comprehensive Intellectual Property Services
-            </h2>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {services.map((service, index) => (
-              <motion.div
-                key={service.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="card group hover:scale-105 transition-transform duration-300"
-              >
-                <div className="w-16 h-16 gradient-primary text-white rounded-2xl flex items-center justify-center mb-6 shadow-lg">
-                  <service.icon size={32} />
-                </div>
-                <h3 className="text-xl font-semibold text-text mb-3 group-hover:text-primary transition-colors">
-                  {service.title}
-                </h3>
-                <p className="text-gray-600 leading-relaxed">{service.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Enquiry Section */}
-      <section className="section-padding bg-gradient-to-br from-primary/5 via-bg to-secondary/5">
-        <div className="container-custom">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="max-w-4xl mx-auto"
-          >
-            <div className="bg-white rounded-3xl shadow-2xl p-8 md:p-12 border border-gray-100">
-              <div className="text-center mb-8">
-                <h2 className="text-3xl md:text-4xl font-bold text-text mb-4">
-                  Ready to Register Your Patent?
-                </h2>
-                <p className="text-lg text-gray-600 leading-relaxed">
-                  Get started with a free consultation. Our experts will guide you through the patent registration process,
-                  from initial research to filing and protection.
-                </p>
+            <div className="rounded-xl border border-primary/10 p-6 sm:p-8">
+              <div className="flex items-center justify-between border-b border-line pb-4">
+                <p className="font-mono text-[10px] uppercase tracking-registry text-muted">At a glance</p>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-500 text-white ring-4 ring-accent-100">
+                  <BadgeCheck size={16} strokeWidth={2} />
+                </span>
               </div>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link
-                  to="/contact?subject=patent"
-                  className="inline-flex items-center justify-center px-8 py-4 bg-gradient-to-r from-primary to-primary-700 text-white rounded-xl font-semibold hover:shadow-xl transition-all duration-200 shadow-lg hover:scale-105 text-lg"
-                >
-                  Enquire Now <ArrowRight className="ml-2" size={20} />
-                </Link>
-                <a
-                  href="mailto:contact@euproximax.com?subject=Patent Registration Enquiry"
-                  className="inline-flex items-center justify-center px-8 py-4 bg-white text-primary rounded-xl font-semibold hover:bg-primary hover:text-white transition-all duration-200 shadow-lg border-2 border-primary hover:scale-105 text-lg"
-                >
-                  Email Us
-                </a>
-                <a
-                  href="tel:+919270536828"
-                  className="inline-flex items-center justify-center px-8 py-4 bg-white text-primary rounded-xl font-semibold hover:bg-primary hover:text-white transition-all duration-200 shadow-lg border-2 border-primary hover:scale-105 text-lg"
-                >
-                  Call Us
-                </a>
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Industries Section */}
-      <section className="section-padding bg-surface">
-        <div className="container-custom">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-text mb-6">
-              Industries We Support
-            </h2>
-            <p className="text-lg md:text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
-              We work with inventors, startups, manufacturers, and technology firms across sectors
-              like medical devices, consumer products, automotive, and electronics.
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 max-w-6xl mx-auto">
-            {industries.map((industry, index) => (
-              <motion.div
-                key={industry.name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="group"
-              >
-                <div className="card h-full p-8 text-center hover:shadow-medium transition-all duration-300 hover:scale-105 border-2 border-transparent hover:border-primary/20">
-                  <div className="w-20 h-20 gradient-primary text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg group-hover:scale-110 transition-transform duration-300">
-                    <industry.icon size={40} />
+              <dl className="divide-y divide-line">
+                {AT_A_GLANCE.map((row) => (
+                  <div key={row.label} className="grid grid-cols-[120px_1fr] gap-4 py-4">
+                    <dt className="font-mono text-[11px] uppercase tracking-wider text-muted">{row.label}</dt>
+                    <dd className="text-[15px] font-medium text-ink">{row.value}</dd>
                   </div>
-                  <h3 className="text-xl font-bold text-text mb-3 group-hover:text-primary transition-colors">
-                    {industry.name}
-                  </h3>
-                  <p className="text-gray-600 text-sm leading-relaxed">
-                    {industry.description}
-                  </p>
-                </div>
-              </motion.div>
+                ))}
+              </dl>
+            </div>
+          </motion.aside>
+        </div>
+      </section>
+
+      {/* Why patent */}
+      <section className="border-y border-line bg-white py-16 md:py-20">
+        <div className="container-custom grid gap-10 md:grid-cols-3">
+          {BENEFITS.map((b, i) => (
+            <Reveal key={b.title} delay={i * 0.06} className="flex gap-5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-accent-200 bg-accent-50 text-accent-600">
+                <b.icon size={19} strokeWidth={1.75} />
+              </span>
+              <div>
+                <h2 className="font-serif text-2xl font-medium text-ink">{b.title}</h2>
+                <p className="mt-2 leading-relaxed text-muted">{b.body}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* Services */}
+      <section className="section-padding bg-paper">
+        <div className="container-custom">
+          <SectionHeading
+            index="01"
+            eyebrow="What's included"
+            title="Everything a strong patent needs."
+            lead="One team from the first search to the granted patent, so nothing is lost between stages."
+          />
+          <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {PATENT_SERVICES.map((s, i) => (
+              <Reveal key={s.title} delay={(i % 3) * 0.06}>
+                <article className="group h-full rounded-2xl border border-line bg-white p-8 transition hover:border-accent-200 hover:shadow-medium">
+                  <div className="flex items-start justify-between">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary transition-colors group-hover:bg-primary group-hover:text-white">
+                      <s.icon size={21} strokeWidth={1.75} />
+                    </span>
+                    <span className="font-mono text-xs text-muted">{String(i + 1).padStart(2, '0')}</span>
+                  </div>
+                  <h3 className="mt-8 text-2xl font-medium text-ink">{s.title}</h3>
+                  <p className="mt-3 leading-relaxed text-muted">{s.body}</p>
+                </article>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="section-padding gradient-primary text-white relative overflow-hidden">
-        <div className="absolute inset-0 opacity-20" style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-        }}></div>
-        <div className="container-custom relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center max-w-3xl mx-auto"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-6">Ready to Protect Your Innovation?</h2>
-            <p className="text-xl mb-8 text-secondary-100 leading-relaxed">
-              Contact our patent experts to discuss your IP protection needs and get started today.
-            </p>
-            <Link
-              to="/contact?subject=patent"
-              className="inline-flex items-center px-8 py-4 bg-accent text-white rounded-xl font-semibold hover:bg-accent-700 transition-all duration-200 shadow-xl hover:shadow-2xl hover:scale-105 text-lg"
-            >
-              Enquire About Patent Registration <ArrowRight className="ml-2" size={20} />
-            </Link>
-          </motion.div>
+      <FilingJourney index="02" bg="bg-white" />
+      <FeePackages index="03" bg="bg-paper" />
+
+      {/* Industries */}
+      <section className="bg-white py-20 md:py-24">
+        <div className="container-custom">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-20">
+            <SectionHeading
+              index="04"
+              eyebrow="Industries"
+              title="Inventions of every kind."
+              lead="We work with inventors, startups, manufacturers and technology companies across sectors."
+            />
+            <Reveal>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {INDUSTRIES.map((ind) => (
+                  <li
+                    key={ind.name}
+                    className="flex items-center gap-3 rounded-xl border border-line bg-paper px-4 py-4 text-[15px] font-medium text-ink"
+                  >
+                    <ind.icon size={19} strokeWidth={1.75} className="shrink-0 text-accent-500" />
+                    {ind.name}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          </div>
         </div>
       </section>
+
+      <PatentabilityCheck index="05" />
+      <Testimonials bg="bg-paper" />
+      <FaqSection index="06" bg="bg-white" />
+      <CtaBand />
     </div>
   )
 }
-

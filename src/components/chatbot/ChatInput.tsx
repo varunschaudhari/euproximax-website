@@ -57,9 +57,9 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, allowFil
           {selectedFiles.map((file, index) => (
             <div
               key={index}
-              className="group flex items-center gap-2.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl px-3.5 py-2.5 text-sm shadow-sm hover:shadow-md transition-all"
+              className="group flex items-center gap-2.5 bg-primary-50 border border-primary-100 rounded-xl px-3.5 py-2.5 text-sm shadow-sm hover:shadow-md transition-all"
             >
-              <Paperclip size={16} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
+              <Paperclip size={16} className="text-primary-600 dark:text-primary-300 flex-shrink-0" />
               <span className="text-gray-700 dark:text-slate-300 truncate max-w-[200px] font-medium">{file.name}</span>
               <span className="text-gray-500 dark:text-slate-400 text-xs">({formatFileSize(file.size)})</span>
               <button
@@ -105,7 +105,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, allowFil
             placeholder="Describe your invention idea for patent novelty assessment..."
             disabled={disabled}
             rows={1}
-            className="w-full px-4 py-3.5 pr-12 border-2 border-gray-300 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none disabled:bg-gray-100 dark:disabled:bg-slate-800 disabled:cursor-not-allowed text-sm bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 transition-all shadow-sm hover:shadow-md"
+            className="w-full px-4 py-3.5 pr-12 border-2 border-gray-300 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent resize-none disabled:bg-gray-100 dark:disabled:bg-slate-800 disabled:cursor-not-allowed text-sm bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 transition-all shadow-sm hover:shadow-md"
             style={{
               minHeight: '52px',
               maxHeight: '120px',
@@ -121,7 +121,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, disabled, allowFil
         <button
           onClick={handleSend}
           disabled={(!input.trim() && selectedFiles.length === 0) || disabled}
-          className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-300 disabled:to-gray-400 disabled:cursor-not-allowed text-white rounded-xl flex items-center justify-center transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 disabled:shadow-none disabled:hover:scale-100"
+          className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-primary-700 to-primary-900 hover:from-primary-800 hover:to-primary-950 disabled:from-gray-300 disabled:to-gray-400 disabled:cursor-not-allowed text-white rounded-xl flex items-center justify-center transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 disabled:shadow-none disabled:hover:scale-100"
           aria-label="Send message"
         >
           {disabled ? (

@@ -16,18 +16,18 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
       <div
         className={`max-w-[85%] sm:max-w-[75%] md:max-w-[65%] rounded-2xl px-5 py-4 shadow-md ${
           isUser
-            ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-sm shadow-blue-500/20'
+            ? 'bg-gradient-to-br from-primary-700 to-primary-900 text-white rounded-br-sm shadow-primary-600/20'
             : 'bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 rounded-tl-sm border border-gray-200/80 dark:border-slate-700/80 shadow-gray-200/50 dark:shadow-black/20'
         }`}
       >
         {/* Bot Message */}
         {!isUser && (
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center flex-shrink-0 shadow-lg border border-white/20">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-primary-900 flex items-center justify-center flex-shrink-0 shadow-lg border border-white/20">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-2">Nexa AI</p>
+              <p className="text-xs font-semibold text-primary-600 dark:text-primary-300 mb-2">Nexa AI</p>
               <div className="prose prose-sm max-w-none dark:prose-invert">
                 <ReactMarkdown
                   className="text-sm leading-relaxed text-gray-800 dark:text-slate-200"
@@ -51,7 +51,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
                       </code>
                     ),
                     a: ({ href, children }) => (
-                      <a href={href} className="text-blue-600 dark:text-blue-400 hover:underline font-medium" target="_blank" rel="noopener noreferrer">
+                      <a href={href} className="text-primary-600 dark:text-primary-300 hover:underline font-medium" target="_blank" rel="noopener noreferrer">
                         {children}
                       </a>
                     ),
@@ -115,7 +115,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
             )}
             
             {/* Timestamp for user */}
-            <div className="text-xs mt-3 text-blue-100 font-medium">
+            <div className="text-xs mt-3 text-primary-100 font-medium">
               {message.timestamp.toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit',

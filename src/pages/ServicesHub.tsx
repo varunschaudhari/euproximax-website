@@ -1,283 +1,136 @@
-import { useState } from 'react'
-import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Search, Sparkles } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { ArrowRight } from 'lucide-react'
+import { ENGINEERING_SERVICES, PATENT_SERVICES } from '../content/services'
+import { usePageMeta } from '../hooks/usePageMeta'
+import { Reveal, SectionHeading } from '../components/ui/Section'
+import CtaBand from '../components/sections/CtaBand'
+
+const EASE = [0.22, 1, 0.36, 1] as const
 
 export default function ServicesHub() {
-  const [searchQuery, setSearchQuery] = useState('')
-
-  const services = [
-    {
-      name: 'Patent Research & Protection',
-      path: '/services/patent',
-      description: 'Comprehensive patent research, filing and protection services',
-      icon: '📄',
-      category: 'IP Protection',
-      color: 'from-blue-500 to-blue-700',
-    },
-    {
-      name: 'Industrial Design & Product Design',
-      path: '/services/industrial-design',
-      description: 'Protect the aesthetic and functional design of your products',
-      icon: '🎨',
-      category: 'Design',
-      color: 'from-purple-500 to-purple-700',
-    },
-    {
-      name: 'Prototyping',
-      path: '/services/prototyping',
-      description: 'Turn your concepts into tangible prototypes',
-      icon: '🔧',
-      category: 'Development',
-      color: 'from-orange-500 to-orange-700',
-    },
-    {
-      name: 'Electronic Design & Engineering',
-      path: '/services/electronic',
-      description: 'Expert electronic design and engineering services',
-      icon: '⚡',
-      category: 'Engineering',
-      color: 'from-yellow-500 to-yellow-700',
-    },
-    {
-      name: 'Mechanical Engineering',
-      path: '/services/mechanical',
-      description: 'Professional mechanical engineering and design',
-      icon: '⚙️',
-      category: 'Engineering',
-      color: 'from-green-500 to-green-700',
-    },
-    {
-      name: 'Packaging Design & Brand Development',
-      path: '/services/packaging',
-      description: 'Innovative packaging solutions and brand development for your products',
-      icon: '📦',
-      category: 'Design',
-      color: 'from-pink-500 to-pink-700',
-    },
-    {
-      name: 'Manufacturing Consulting',
-      path: '/services/manufacturing',
-      description: 'End-to-end manufacturing consulting and support services',
-      icon: '🏭',
-      category: 'Consulting',
-      color: 'from-indigo-500 to-indigo-700',
-    },
-  ]
-
-  const filteredServices = services.filter((service) =>
-    service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    service.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    service.category.toLowerCase().includes(searchQuery.toLowerCase())
+  usePageMeta(
+    'Services — Patents, Design & Engineering',
+    'Patent search, drafting and filing, plus the product design, prototyping and engineering services that take an invention to market.'
   )
 
   return (
-    <div className="min-h-screen bg-bg">
-      {/* Hero Section */}
-      <section className="relative py-16 md:py-24 overflow-hidden bg-gradient-to-br from-primary-50 via-white to-secondary-50">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-primary rounded-full blur-3xl"></div>
-          <div className="absolute bottom-20 right-10 w-96 h-96 bg-secondary rounded-full blur-3xl"></div>
-        </div>
-
-        <div className="container-custom relative z-10">
-          <motion.div
+    <div>
+      {/* Hero */}
+      <section className="relative overflow-hidden bg-paper">
+        <div aria-hidden className="bg-grid absolute inset-0" />
+        <div className="container-custom relative pb-16 pt-16 md:pb-20 md:pt-24">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: EASE }}
+            className="eyebrow flex items-center gap-3"
+          >
+            <span aria-hidden className="h-px w-8 bg-accent-500/60" />
+            Services
+          </motion.p>
+          <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-center mb-12"
+            transition={{ duration: 0.8, delay: 0.08, ease: EASE }}
+            className="mt-6 max-w-4xl text-5xl font-medium leading-[1.04] tracking-[-0.02em] text-ink sm:text-6xl lg:text-7xl"
           >
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.2, type: 'spring' }}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-white rounded-full shadow-md mb-6"
+            From first idea to <em className="font-normal italic text-accent-600">granted</em> patent, and beyond.
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.18, ease: EASE }}
+            className="mt-7 max-w-2xl text-lg leading-relaxed text-muted md:text-xl"
+          >
+            Patent protection is our core practice. Around it, a design and engineering team helps you develop,
+            prototype and manufacture what you have protected.
+          </motion.p>
+        </div>
+      </section>
+
+      {/* Core practice */}
+      <section className="bg-paper pb-20 md:pb-28">
+        <div className="container-custom">
+          <Reveal>
+            <Link
+              to="/services/patent"
+              className="group relative block overflow-hidden rounded-[2rem] gradient-primary p-8 text-white shadow-large sm:p-12 lg:p-16"
             >
-              <Sparkles className="text-primary" size={20} />
-              <span className="text-sm font-semibold text-primary">Our Services</span>
-            </motion.div>
-
-            <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-text mb-6 leading-tight">
-              Comprehensive Innovation
-              <br />
-              <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                & IP Services
-              </span>
-            </h1>
-
-            <p className="text-xl md:text-2xl text-gray-600 max-w-3xl mx-auto leading-relaxed mb-8">
-              Protect and commercialize your ideas with our comprehensive suite of innovation services
-            </p>
-
-            {/* Search Bar */}
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="max-w-2xl mx-auto"
-            >
-              <div className="relative">
-                <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-                <input
-                  type="text"
-                  placeholder="Search services..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-12 pr-4 py-4 rounded-xl border-2 border-gray-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 text-lg shadow-sm"
-                />
+              <div aria-hidden className="bg-grid-light absolute inset-0" />
+              <div aria-hidden className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-accent-500/10 blur-3xl" />
+              <div className="relative grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-registry text-accent-300">§ 01 · Core practice</p>
+                  <h2 className="mt-5 text-4xl font-medium leading-tight md:text-5xl">Patent research &amp; protection</h2>
+                  <p className="mt-5 max-w-md text-lg leading-relaxed text-white/70">
+                    Search, patentability opinions, drafting, filing and prosecution in India, the US and through the PCT.
+                  </p>
+                  <span className="btn-accent mt-10">
+                    Explore patent services
+                    <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                  </span>
+                </div>
+                <ul className="grid gap-px self-center overflow-hidden rounded-2xl bg-white/10 sm:grid-cols-2">
+                  {PATENT_SERVICES.map((s) => (
+                    <li key={s.title} className="flex items-start gap-4 bg-primary-900/60 p-5 backdrop-blur">
+                      <s.icon size={19} strokeWidth={1.75} className="mt-0.5 shrink-0 text-accent-300" />
+                      <span>
+                        <span className="block font-semibold text-white">{s.title}</span>
+                        <span className="mt-1 block text-sm leading-snug text-white/60">{s.body}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </motion.div>
-          </motion.div>
+            </Link>
+          </Reveal>
         </div>
       </section>
 
-      {/* Services Grid */}
-      <section className="py-16 md:py-20">
+      {/* Idea to market */}
+      <section className="section-padding bg-white">
         <div className="container-custom">
-          {searchQuery && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="mb-8 text-center"
-            >
-              <p className="text-gray-600">
-                Found <span className="font-bold text-primary">{filteredServices.length}</span> service{filteredServices.length !== 1 ? 's' : ''}
-                {searchQuery && ` for "${searchQuery}"`}
-              </p>
-            </motion.div>
-          )}
-
-          {filteredServices.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center py-20"
-            >
-              <div className="text-6xl mb-4">🔍</div>
-              <h3 className="text-2xl font-bold text-text mb-2">No services found</h3>
-              <p className="text-gray-600 mb-6">Try adjusting your search query</p>
-              <button
-                onClick={() => setSearchQuery('')}
-                className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
-              >
-                Clear Search
-              </button>
-            </motion.div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-              {filteredServices.map((service, index) => (
-                <motion.div
-                  key={service.path}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: index * 0.1 }}
-                  className="group"
+          <SectionHeading
+            index="02"
+            eyebrow="From idea to market"
+            title="Engineering that makes your patent real."
+            lead="When an invention needs more work before it can be filed, or once it is protected and ready to build, our design and engineering team takes it forward."
+          />
+          <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {ENGINEERING_SERVICES.map((s, i) => (
+              <Reveal key={s.path} delay={(i % 3) * 0.06}>
+                <Link
+                  to={s.path}
+                  className="group flex h-full flex-col rounded-2xl border border-line bg-paper/50 p-8 transition hover:border-accent-200 hover:bg-white hover:shadow-medium"
                 >
-                  <Link
-                    to={service.path}
-                    className="block h-full"
-                  >
-                    <div className="bg-card rounded-2xl shadow-soft p-8 border border-gray-100 hover:shadow-xl transition-all duration-300 flex flex-col h-full group-hover:scale-105 group-hover:border-primary/20 relative overflow-hidden">
-                      {/* Background Gradient on Hover */}
-                      <div className={`absolute inset-0 bg-gradient-to-br ${service.color} opacity-0 group-hover:opacity-5 transition-opacity duration-300`}></div>
-
-                      {/* Category Badge */}
-                      <div className="mb-4">
-                        <span className="inline-block px-3 py-1 text-xs font-semibold text-primary bg-primary/10 rounded-full">
-                          {service.category}
-                        </span>
-                      </div>
-
-                      {/* Icon */}
-                      <div className="text-6xl mb-6 transform group-hover:scale-110 transition-transform duration-300">
-                        {service.icon}
-                      </div>
-
-                      {/* Content */}
-                      <h3 className="text-2xl font-bold text-text mb-4 group-hover:text-primary transition-colors leading-tight">
-                        {service.name}
-                      </h3>
-
-                      <p className="text-gray-600 mb-6 flex-grow leading-relaxed">
-                        {service.description}
-                      </p>
-
-                      {/* CTA */}
-                      <div className="flex items-center text-primary font-semibold mt-auto pt-4 border-t border-gray-100 group-hover:border-primary/20 transition-colors">
-                        <span>Explore Service</span>
-                        <ArrowRight className="ml-2 group-hover:translate-x-2 transition-transform duration-300" size={20} />
-                      </div>
-
-                      {/* Decorative Element */}
-                      <div className={`absolute bottom-0 right-0 w-32 h-32 bg-gradient-to-br ${service.color} opacity-0 group-hover:opacity-5 rounded-tl-full transition-opacity duration-300`}></div>
-                    </div>
-                  </Link>
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-16 md:py-20 bg-gradient-to-br from-primary via-primary-700 to-secondary">
-        <div className="container-custom">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center max-w-3xl mx-auto text-white"
-          >
-            <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-6">
-              Ready to Protect Your Innovation?
-            </h2>
-            <p className="text-xl mb-8 text-white/90 leading-relaxed">
-              Get in touch with our experts to discuss how we can help bring your ideas to life and protect your intellectual property.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link
-                to="/consultation"
-                className="inline-flex items-center justify-center px-8 py-4 bg-white text-primary rounded-xl font-semibold hover:bg-gray-100 transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-105 text-lg"
-              >
-                Book Free Consultation
-                <ArrowRight className="ml-2" size={20} />
-              </Link>
-              <Link
-                to="/about"
-                className="inline-flex items-center justify-center px-8 py-4 bg-white/10 text-white border-2 border-white/30 rounded-xl font-semibold hover:bg-white/20 transition-all duration-200 text-lg"
-              >
-                Learn More About Us
-              </Link>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Stats Section */}
-      <section className="py-16 bg-surface">
-        <div className="container-custom">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {[
-              { number: '7+', label: 'Service Categories' },
-              { number: '100+', label: 'Projects Completed' },
-              { number: '50+', label: 'Happy Clients' },
-              { number: '10+', label: 'Years Experience' },
-            ].map((stat, index) => (
-              <motion.div
-                key={stat.label}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="text-center"
-              >
-                <div className="text-4xl md:text-5xl font-bold text-primary mb-2">{stat.number}</div>
-                <div className="text-gray-600 font-medium">{stat.label}</div>
-              </motion.div>
+                  <div className="flex items-start justify-between">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-primary shadow-soft transition-colors group-hover:bg-primary group-hover:text-white">
+                      <s.icon size={21} strokeWidth={1.75} />
+                    </span>
+                    <span className="font-mono text-xs text-muted">{String(i + 1).padStart(2, '0')}</span>
+                  </div>
+                  <h3 className="mt-8 text-2xl font-medium text-ink">{s.name}</h3>
+                  <p className="mt-2 flex-1 leading-relaxed text-muted">{s.short}</p>
+                  <span className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                    Learn more
+                    <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
+                  </span>
+                </Link>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
+
+      <CtaBand
+        title={
+          <>
+            Not sure where to <em className="font-normal italic text-accent-600">start?</em>
+          </>
+        }
+        lead="Tell us about your idea in a free consultation, and we will recommend the right next step."
+      />
     </div>
   )
 }

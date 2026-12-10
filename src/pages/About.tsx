@@ -1,604 +1,545 @@
-import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { Target, Eye, Lightbulb, Cog, Cpu, Zap, FileText, Wrench, Shield, DollarSign, UserPlus, Search, Brain, Settings, FileCheck, TrendingUp, Users, ArrowUp, Menu, X, Globe } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CircuitBoard,
+  Cog,
+  Cpu,
+  FileSearch,
+  Landmark,
+  Lightbulb,
+  ShieldCheck,
+  Wrench,
+} from 'lucide-react'
 import { fetchPartners, Partner } from '../services/partnerService'
-import { ApiError } from '../utils/apiClient'
+import { usePageMeta } from '../hooks/usePageMeta'
+import { Eyebrow, Reveal, SectionHeading } from '../components/ui/Section'
+import CtaBand from '../components/sections/CtaBand'
+import { STATS } from '../content/site'
+import { ABOUT_INTRO, BELIEF, CAPABILITIES, FOUNDER_PROGRAMMES, MISSION, PROCESS, VISION } from '../content/about'
+import {
+  cleanRole,
+  countriesOf,
+  firstSentences,
+  initials,
+  isAssociate,
+  isFounder,
+  paragraphs,
+  partnerImage,
+  sortTeam,
+} from '../utils/team'
+
+const EASE = [0.22, 1, 0.36, 1] as const
+
+const CAPABILITY_ICONS = [Lightbulb, Cog, Cpu, CircuitBoard, FileSearch, Wrench, ShieldCheck, Landmark]
+
+type TeamState = { status: 'loading' | 'ready' | 'error'; people: Partner[] }
+
+function useTeam(): TeamState {
+  const [state, setState] = useState<TeamState>({ status: 'loading', people: [] })
+  useEffect(() => {
+    let alive = true
+    fetchPartners()
+      .then((res) => {
+        if (!alive) return
+        const people = (res.data || []).filter((p) => p.status !== 'Inactive')
+        setState({ status: 'ready', people })
+      })
+      .catch(() => alive && setState({ status: 'error', people: [] }))
+    return () => {
+      alive = false
+    }
+  }, [])
+  return state
+}
+
+/** A partner's photo, or their initials on navy when there is none (or it fails to load). */
+function Portrait({
+  person,
+  className = '',
+  mono = true,
+  rounded = 'rounded-2xl',
+  avatar = false,
+}: {
+  person: Partner
+  className?: string
+  mono?: boolean
+  rounded?: string
+  /** Small circular crop: zoom in towards the face (portraits are head-and-shoulders, face in the upper third). */
+  avatar?: boolean
+}) {
+  const [failed, setFailed] = useState(false)
+  const src = partnerImage(person)
+  return (
+    <div className={`relative overflow-hidden bg-paper-deep ${rounded} ${className}`}>
+      {src && !failed ? (
+        <img
+          src={src}
+          alt={person.name}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className={`h-full w-full object-cover object-top transition duration-700 ease-out ${
+            avatar ? 'origin-[50%_22%] scale-[1.45]' : ''
+          } ${mono ? `grayscale-[85%] group-hover:grayscale-0 ${avatar ? '' : 'group-hover:scale-[1.03]'}` : ''}`}
+        />
+      ) : (
+        <div className="gradient-primary flex h-full w-full items-center justify-center">
+          <div aria-hidden className="bg-grid-light absolute inset-0" />
+          <span className="relative font-serif text-[2.2em] font-medium text-accent-300">{initials(person.name)}</span>
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function About() {
-  const [activeSection, setActiveSection] = useState('overview')
-  const [showBackToTop, setShowBackToTop] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({})
-  const [partners, setPartners] = useState<Partner[]>([])
-  const [partnersLoading, setPartnersLoading] = useState(true)
-  const [partnersError, setPartnersError] = useState<string | null>(null)
+  usePageMeta(
+    'About us',
+    'EuProximaX is a global IP and innovation platform based in India: patent search, drafting and filing, with design, prototyping and manufacturing support. Meet our team.'
+  )
 
-  // Helper function to generate slug from name (fallback if slug not available)
-  const generateSlug = (partner: Partner) => {
-    return partner.slug || partner.name
-      .toLowerCase()
-      .replace(/dr\.\s*/g, 'dr-')
-      .replace(/\s+/g, '-')
-      .replace(/[^\w-]/g, '')
-  }
+  const { status, people } = useTeam()
 
-  useEffect(() => {
-    const loadPartners = async () => {
-      setPartnersLoading(true)
-      setPartnersError(null)
-      try {
-        const response = await fetchPartners()
-        setPartners(response.data || [])
-      } catch (err) {
-        const apiErr = err as ApiError
-        const message = apiErr.message || 'Unable to load partners'
-        setPartnersError(message)
-        setPartners([])
-      } finally {
-        setPartnersLoading(false)
-      }
-    }
-    loadPartners()
-  }, [])
+  const founder = useMemo(() => people.find(isFounder), [people])
+  const core = useMemo(() => sortTeam(people.filter((p) => !isAssociate(p))), [people])
+  const associates = useMemo(() => sortTeam(people.filter(isAssociate)), [people])
+  const countries = useMemo(() => countriesOf(people), [people])
+  const mosaic = useMemo(() => [...core, ...associates].filter((p) => p.image).slice(0, 6), [core, associates])
 
-  const navSections = [
-    { id: 'overview', label: 'Overview', icon: Target },
-    { id: 'mission', label: 'Mission & Vision', icon: Eye },
-    { id: 'process', label: 'Innovation Process', icon: Settings },
-    { id: 'capabilities', label: 'Capabilities', icon: Lightbulb },
-    { id: 'partners', label: 'Partners', icon: Users },
-  ]
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setShowBackToTop(window.scrollY > 400)
-
-      // Update active section based on scroll position
-      const sections = navSections.map(s => s.id)
-      const scrollPosition = window.scrollY + 200
-
-      for (let i = sections.length - 1; i >= 0; i--) {
-        const element = document.getElementById(sections[i])
-        if (element && element.offsetTop <= scrollPosition) {
-          setActiveSection(sections[i])
-          break
-        }
-      }
-    }
-
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
-
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id)
-    if (element) {
-      const offset = 100
-      const elementPosition = element.getBoundingClientRect().top
-      const offsetPosition = elementPosition + window.pageYOffset - offset
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      })
-    }
-    setMobileMenuOpen(false)
-  }
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  const figures = status === 'ready' && people.length > 0
+    ? [...STATS, { value: String(people.length), label: 'Partners & associates' }]
+    : STATS
 
   return (
-    <div className="min-h-screen bg-bg">
-      {/* Sticky Navigation */}
-      <div className="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm">
-        <div className="container-custom">
-          <div className="flex items-center justify-between py-4">
-            <h2 className="text-xl font-bold text-text hidden md:block"></h2>
-
-            {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-2">
-              {navSections.map((section) => {
-                const Icon = section.icon
-                return (
-                  <button
-                    key={section.id}
-                    onClick={() => scrollToSection(section.id)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all duration-200 ${activeSection === section.id
-                      ? 'bg-primary text-white shadow-md'
-                      : 'text-gray-600 hover:bg-gray-100 hover:text-primary'
-                      }`}
-                  >
-                    <Icon size={18} />
-                    <span className="text-sm font-medium">{section.label}</span>
-                  </button>
-                )
-              })}
-            </nav>
-
-            {/* Mobile Menu Button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
+    <div>
+      {/* ------------------------------------------------------------------ Hero */}
+      <section className="relative overflow-hidden bg-paper">
+        <div aria-hidden className="bg-grid absolute inset-0" />
+        <div className="container-custom relative grid items-center gap-14 pb-14 pt-12 md:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pb-20">
+          <div>
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: EASE }}
+              className="eyebrow flex items-center gap-3"
             >
-              {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
+              <span aria-hidden className="h-px w-8 bg-accent-500/60" />
+              About EuProximaX
+            </motion.p>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.08, ease: EASE }}
+              className="mt-6 text-[2.8rem] font-medium leading-[1.02] tracking-[-0.02em] text-ink sm:text-6xl lg:text-[5.2rem]"
+            >
+              Your idea is
+              <br />
+              your <em className="font-normal italic text-accent-600">property.</em>
+              <sup className="ml-1 align-super font-sans text-base font-normal text-muted sm:text-lg">™</sup>
+            </motion.h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.18, ease: EASE }}
+              className="mt-7 max-w-xl text-lg leading-relaxed text-muted md:text-xl"
+            >
+              {ABOUT_INTRO}
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.28, ease: EASE }}
+              className="mt-10 flex flex-col gap-3 sm:flex-row"
+            >
+              <a href="#team" className="btn-primary px-7 py-4 text-[15px]">
+                Meet the team <ArrowRight size={16} />
+              </a>
+              <Link to="/apply" className="btn-secondary px-7 py-4 text-[15px]">
+                Start your application
+              </Link>
+            </motion.div>
           </div>
 
-          {/* Mobile Navigation */}
-          {mobileMenuOpen && (
-            <motion.nav
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="md:hidden pb-4"
-            >
-              <div className="flex flex-col gap-2">
-                {navSections.map((section) => {
-                  const Icon = section.icon
-                  return (
-                    <button
-                      key={section.id}
-                      onClick={() => scrollToSection(section.id)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 text-left ${activeSection === section.id
-                        ? 'bg-primary text-white shadow-md'
-                        : 'text-gray-600 hover:bg-gray-100 hover:text-primary'
-                        }`}
-                    >
-                      <Icon size={20} />
-                      <span className="font-medium">{section.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </motion.nav>
-          )}
+          <HeroMosaic status={status} people={mosaic} total={people.length} countries={countries} />
         </div>
-      </div>
 
-      {/* Overview Hero Section */}
-      <section id="overview" className="relative py-16 md:py-24 bg-gradient-to-br from-primary/5 via-bg to-secondary/5 overflow-hidden scroll-mt-24">
-        {/* Animated Background Elements */}
-        <div className="absolute inset-0 bg-grid-pattern opacity-5"></div>
-        <div className="absolute top-0 right-0 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-secondary/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl"></div>
-
-        <div className="container-custom relative z-10">
-          {/* Header Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-center max-w-5xl mx-auto mb-16"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2, duration: 0.5 }}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-full mb-6 border border-primary/30"
-            >
-              <Target className="text-primary" size={20} />
-              <span className="text-primary font-semibold text-sm tracking-wide">Who We Are</span>
-            </motion.div>
-            
-            <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-text mb-6 leading-tight">
-              About
-              <span className="block text-transparent bg-clip-text bg-gradient-to-r from-primary via-primary-600 to-secondary mt-2">
-                EuProximaX
-              </span>
-            </h1>
-            
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4, duration: 0.6 }}
-              className="text-xl md:text-2xl lg:text-3xl text-gray-800 leading-relaxed mb-6 font-medium"
-            >
-              A global IP & innovation platform based in India, dedicated to helping
-              innovators protect and commercialize their ideas.
-            </motion.p>
-            
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5, duration: 0.6 }}
-              className="text-lg md:text-xl text-gray-600 leading-relaxed max-w-4xl mx-auto"
-            >
-              We provide comprehensive services in patents, industrial design, prototyping, and manufacturing support to transform your innovative concepts into protected, market-ready products.
-            </motion.p>
-          </motion.div>
-
-          {/* Statistics Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6, duration: 0.6 }}
-            className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 max-w-5xl mx-auto mb-16"
-          >
-            {[
-              { value: '500+', label: 'Innovations Supported', icon: Lightbulb },
-              { value: '12+', label: 'Global Partners', icon: Users },
-              { value: '100+', label: 'Patents Filed', icon: FileText },
-              { value: '50+', label: 'Prototypes Delivered', icon: Cog },
-            ].map((stat, index) => {
-              const Icon = stat.icon
-              return (
-                <motion.div
-                  key={stat.label}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.7 + index * 0.1, duration: 0.5 }}
-                  className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 text-center shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-primary/30 group"
-                >
-                  <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary-600 text-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-md group-hover:scale-110 transition-transform">
-                    <Icon size={24} />
-                  </div>
-                  <div className="text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary mb-2">
-                    {stat.value}
-                  </div>
-                  <p className="text-xs md:text-sm text-gray-600 font-medium">{stat.label}</p>
-                </motion.div>
-              )
-            })}
-          </motion.div>
-
-          {/* Key Highlights - Enhanced Design */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8, duration: 0.6 }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 max-w-6xl mx-auto"
-          >
-            {[
-              {
-                icon: Shield,
-                title: 'IP Protection',
-                description: 'Comprehensive patent and design protection services to safeguard your intellectual property',
-                gradient: 'from-blue-500 to-blue-600',
-                bgGradient: 'from-blue-50 to-blue-100/50',
-              },
-              {
-                icon: Zap,
-                title: 'Innovation Support',
-                description: 'End-to-end support from concept to prototype and market launch with expert guidance',
-                gradient: 'from-yellow-500 to-orange-500',
-                bgGradient: 'from-yellow-50 to-orange-100/50',
-              },
-              {
-                icon: Globe,
-                title: 'Global Reach',
-                description: 'Serving innovators worldwide from our base in India with international expertise',
-                gradient: 'from-green-500 to-emerald-600',
-                bgGradient: 'from-green-50 to-emerald-100/50',
-              },
-            ].map((highlight, index) => {
-              const Icon = highlight.icon
-              return (
-                <motion.div
-                  key={highlight.title}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.9 + index * 0.1, duration: 0.5 }}
-                  whileHover={{ y: -5, scale: 1.02 }}
-                  className="relative group"
-                >
-                  <div className={`bg-gradient-to-br ${highlight.bgGradient} rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-300 border border-white/50 backdrop-blur-sm h-full`}>
-                    <div className={`w-20 h-20 bg-gradient-to-br ${highlight.gradient} text-white rounded-2xl flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300`}>
-                      <Icon size={32} />
-                    </div>
-                    <h3 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-primary transition-colors">
-                      {highlight.title}
-                    </h3>
-                    <p className="text-gray-700 leading-relaxed text-sm md:text-base">
-                      {highlight.description}
-                    </p>
-                    <div className="mt-6 flex items-center text-primary font-semibold text-sm opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span>Learn more</span>
-                      <ArrowUp className="ml-2 rotate-45" size={16} />
-                    </div>
-                  </div>
-                </motion.div>
-              )
-            })}
-          </motion.div>
-
-          {/* Value Proposition Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.2, duration: 0.6 }}
-            className="mt-16 max-w-4xl mx-auto"
-          >
-            <div className="bg-gradient-to-r from-primary/10 via-secondary/10 to-primary/10 rounded-3xl p-8 md:p-12 border border-primary/20 backdrop-blur-sm">
-              <div className="text-center mb-6">
-                <h2 className="text-2xl md:text-3xl font-bold text-text mb-4">
-                  Your Idea is Your Property™
-                </h2>
-                <p className="text-lg text-gray-700 leading-relaxed">
-                  At EuProximaX, we believe every innovation deserves protection and the opportunity to make an impact. 
-                  Our mission is to bridge the gap between creative ideas and commercial success, providing the expertise, 
-                  resources, and support needed to transform your vision into reality.
-                </p>
-              </div>
-              <div className="flex flex-wrap justify-center gap-4 mt-8">
-                {['Expert Guidance', 'Global Network', 'End-to-End Support', 'Proven Track Record'].map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-4 py-2 bg-white/80 rounded-full text-sm font-semibold text-primary border border-primary/20 shadow-sm"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </motion.div>
+        {/* Figures */}
+        <div className="container-custom relative pb-16 lg:pb-20">
+          <dl className={`grid grid-cols-2 border-y border-line ${figures.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+            {figures.map((s, i) => (
+              <Reveal
+                key={s.label}
+                delay={i * 0.06}
+                className={`py-8 pr-6 ${i > 0 ? 'lg:border-l lg:border-line lg:pl-8' : ''} ${
+                  i % 2 === 1 ? 'border-l border-line pl-6 lg:pl-8' : ''
+                } ${i >= 2 ? 'border-t border-line lg:border-t-0' : ''}`}
+              >
+                <dt className="font-mono text-[11px] uppercase tracking-registry text-muted">{s.label}</dt>
+                <dd className="tnum mt-2 font-serif text-5xl font-medium text-ink md:text-6xl">{s.value}</dd>
+              </Reveal>
+            ))}
+          </dl>
         </div>
       </section>
 
-      <div className="container-custom py-12">
+      {/* ------------------------------------------------------------------ Belief, mission, vision */}
+      <section className="section-padding bg-white">
+        <div className="container-custom">
+          <Reveal>
+            <Eyebrow index="01">What we believe</Eyebrow>
+          </Reveal>
+          <div className="mt-10 grid gap-14 lg:grid-cols-[1.2fr_1fr] lg:gap-20">
+            <Reveal>
+              <blockquote className="font-serif text-[2.6rem] font-medium leading-[1.04] tracking-[-0.015em] text-ink sm:text-6xl lg:text-7xl">
+                {BELIEF.quote.split(', ')[0]},
+                <br />
+                <em className="font-normal italic text-accent-600">{BELIEF.quote.split(', ')[1]}</em>
+              </blockquote>
+              <p className="mt-8 max-w-xl text-lg leading-relaxed text-muted md:text-xl">{BELIEF.body}</p>
+            </Reveal>
 
-        {/* Mission & Vision */}
-        <section id="mission" className="mb-20 scroll-mt-24">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              className="card p-8 hover:shadow-lg transition-shadow duration-300"
-            >
-              <div className="w-16 h-16 gradient-primary text-white rounded-2xl flex items-center justify-center mb-6 shadow-lg">
-                <Target size={32} />
-              </div>
-              <h2 className="text-3xl font-bold text-text mb-4">Our Mission</h2>
-              <p className="text-gray-600 leading-relaxed text-lg">
-                To empower innovators worldwide by providing accessible, expert IP services that
-                protect their intellectual property and accelerate their path to market success.
-              </p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              className="card p-8 hover:shadow-lg transition-shadow duration-300"
-            >
-              <div className="w-16 h-16 bg-gradient-to-br from-secondary-500 to-secondary-700 text-white rounded-2xl flex items-center justify-center mb-6 shadow-lg">
-                <Eye size={32} />
-              </div>
-              <h2 className="text-3xl font-bold text-text mb-4">Our Vision</h2>
-              <p className="text-gray-600 leading-relaxed text-lg">
-                To become the world's most trusted innovation services platform, connecting
-                innovators with the resources they need to transform ideas into protected,
-                commercialized products.
-              </p>
-            </motion.div>
-          </div>
-        </section>
-
-        {/* Innovation Process Section */}
-        <section id="process" className="mb-20 scroll-mt-24">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-4xl md:text-5xl font-bold text-text mb-4">Structured Innovation Process</h2>
-            <p className="text-lg text-gray-600 max-w-3xl mx-auto mb-2">
-              Initiation
-            </p>
-            <div className="w-24 h-1 bg-gradient-to-r from-primary to-secondary mx-auto mt-4 rounded-full"></div>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              {
-                icon: UserPlus,
-                title: 'Intellectual Onboarding',
-                description: 'Client submits a brief concept or observation. NDA executed before disclosure.',
-                step: '01',
-              },
-              {
-                icon: Search,
-                title: 'Scientific and Technical Evaluation',
-                description: 'Our experts assess feasibility, application domains, and potential technical bottlenecks.',
-                step: '02',
-              },
-              {
-                icon: Brain,
-                title: 'Brainstorming and Use-Case Modeling',
-                description: 'Collaborative ideation and hypothesis-driven refinement to align the idea with practical and scientific value.',
-                step: '03',
-              },
-              {
-                icon: Settings,
-                title: 'Engineering Design and Validation',
-                description: 'CAD modeling, FEA/CFD simulations, material selection, and rapid prototyping.',
-                step: '04',
-              },
-              {
-                icon: FileCheck,
-                title: 'Patent Drafting and Filing',
-                description: 'Strategic IP positioning, claim structuring, and regulatory alignment for domestic and international filings.',
-                step: '05',
-              },
-              {
-                icon: TrendingUp,
-                title: 'Market Transition',
-                description: 'Go-to-market strategy, licensing pathways, fundraising support, and production scaling.',
-                step: '06',
-              },
-            ].map((step, index) => (
-              <motion.div
-                key={step.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="card p-6 group hover:shadow-lg hover:scale-105 transition-all duration-300 relative"
-              >
-                <div className="absolute top-4 right-4 text-4xl font-bold text-primary/10">{step.step}</div>
-                <div className="w-14 h-14 gradient-primary text-white rounded-xl flex items-center justify-center mb-4 shadow-md group-hover:scale-110 transition-transform">
-                  <step.icon size={28} />
-                </div>
-                <h3 className="text-lg font-semibold text-text mb-3 group-hover:text-primary transition-colors">
-                  {step.title}
-                </h3>
-                <p className="text-gray-600 leading-relaxed text-sm">{step.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Core Capabilities Section */}
-        <section id="capabilities" className="mb-20 scroll-mt-24">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-4xl md:text-5xl font-bold text-text mb-4">Core Capabilities</h2>
-            <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-              Comprehensive capabilities to support your innovation journey from concept to market
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              { icon: Lightbulb, title: 'Product Strategy & Conceptualization' },
-              { icon: Cog, title: 'Mechanical, Biomedical, and Electrical Design' },
-              { icon: Cpu, title: 'AI/ML-Based Technology Development' },
-              { icon: Zap, title: 'Embedded Systems and Smart Devices' },
-              { icon: FileText, title: 'Intellectual Property Research & Filing' },
-              { icon: Wrench, title: 'Prototype Manufacturing and MVP Validation' },
-              { icon: Shield, title: 'Regulatory Documentation and Compliance' },
-              { icon: DollarSign, title: 'Licensing, Funding, and Startup Guidance' },
-            ].map((capability, index) => (
-              <motion.div
-                key={capability.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.05 }}
-                className="card p-6 group hover:shadow-lg hover:scale-105 transition-all duration-300"
-              >
-                <div className="w-14 h-14 gradient-primary text-white rounded-xl flex items-center justify-center mb-4 shadow-md group-hover:scale-110 transition-transform">
-                  <capability.icon size={28} />
-                </div>
-                <h3 className="text-base font-semibold text-text group-hover:text-primary transition-colors leading-snug">
-                  {capability.title}
-                </h3>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Partner & Associates Section */}
-        <section id="partners" className="mb-20 scroll-mt-24">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <Users className="text-primary mx-auto mb-4" size={48} />
-            <h2 className="text-4xl md:text-5xl font-bold text-text mb-4">Our Partner & Associates</h2>
-            <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-              Meet our global team of experts dedicated to your innovation success
-            </p>
-          </motion.div>
-
-          {partnersLoading && (
-            <div className="text-center py-12 text-gray-500">Loading partners...</div>
-          )}
-          {partnersError && (
-            <div className="text-center py-12 text-rose-500">{partnersError}</div>
-          )}
-          {!partnersLoading && !partnersError && partners.length === 0 && (
-            <div className="text-center py-12 text-gray-500">No partners found.</div>
-          )}
-          {!partnersLoading && !partnersError && partners.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {partners.map((partner, index) => (
-              <motion.div
-                key={partner._id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.03 }}
-              >
-                <Link
-                  to={`/partner/${generateSlug(partner)}`}
-                  className="block card p-6 group hover:shadow-lg hover:scale-105 transition-all duration-300 cursor-pointer"
-                >
-                  <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary-100 to-secondary-100 flex items-center justify-center overflow-hidden border-2 border-primary/20 group-hover:border-primary/40 transition-colors shadow-md">
-                    {partner.image && !imageErrors[partner._id] ? (
-                      <img
-                        src={partner.image.startsWith('http') ? partner.image : `${import.meta.env.VITE_API_URL || ''}${partner.image}`}
-                        alt={partner.name}
-                        className="w-full h-full object-cover"
-                        onError={() => {
-                          setImageErrors(prev => ({ ...prev, [partner._id]: true }))
-                        }}
-                      />
-                    ) : (
-                      <span className="text-3xl">👤</span>
-                    )}
+            <Reveal delay={0.1} className="self-end">
+              <dl>
+                {[
+                  { label: 'Our mission', text: MISSION },
+                  { label: 'Our vision', text: VISION },
+                ].map((e, i) => (
+                  <div key={e.label} className={`border-t border-line py-8 ${i === 1 ? 'border-b' : ''}`}>
+                    <dt className="flex items-center justify-between font-mono text-[11px] uppercase tracking-registry text-accent-600">
+                      {e.label}
+                      <span className="text-muted">{String(i + 1).padStart(2, '0')}</span>
+                    </dt>
+                    <dd className="mt-4 font-serif text-2xl leading-snug text-ink md:text-[1.7rem]">{e.text}</dd>
                   </div>
-                  <h3 className="text-lg font-bold text-text mb-2 group-hover:text-primary transition-colors text-center">
-                    {partner.name}
-                  </h3>
-                  <p className="text-sm text-primary font-semibold mb-3 text-center">{partner.location}</p>
-                  <p className="text-gray-600 text-sm leading-relaxed text-center mb-2">{partner.role}</p>
-                  <p className="text-xs text-primary text-center mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    Click to view profile →
-                  </p>
-                </Link>
-              </motion.div>
+                ))}
+              </dl>
+            </Reveal>
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------------ Founder */}
+      {founder && <Founder person={founder} />}
+
+      {/* ------------------------------------------------------------------ Process */}
+      <section className="section-padding bg-white">
+        <div className="container-custom grid gap-14 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+          <div className="lg:sticky lg:top-32 lg:self-start">
+            <SectionHeading
+              index="03"
+              eyebrow="How we work"
+              title={
+                <>
+                  From first conversation <em className="font-normal italic text-accent-600">to market.</em>
+                </>
+              }
+              lead="A structured innovation process that starts with confidentiality and carries your idea through engineering, protection and launch."
+            />
+            <Reveal delay={0.15}>
+              <Link to="/consultation" className="btn-secondary mt-10">
+                Talk to us about your idea <ArrowRight size={16} />
+              </Link>
+            </Reveal>
+          </div>
+
+          <ol>
+            {PROCESS.map((s, i) => (
+              <li key={s.title} className={`border-t border-line ${i === PROCESS.length - 1 ? 'border-b' : ''}`}>
+                <Reveal delay={i * 0.04} className="group grid grid-cols-[3.5rem_1fr] gap-5 py-8 sm:grid-cols-[5rem_1fr]">
+                  <span className="tnum font-serif text-4xl font-medium leading-none text-accent-500 transition-colors group-hover:text-accent-600 sm:text-5xl">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <div>
+                    <h3 className="text-2xl font-medium text-ink">{s.title}</h3>
+                    <p className="mt-2 max-w-xl leading-relaxed text-muted">{s.body}</p>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------------ Capabilities */}
+      <section className="section-padding bg-paper">
+        <div className="container-custom">
+          <SectionHeading
+            index="04"
+            eyebrow="Capabilities"
+            title={
+              <>
+                Idea to product, <em className="font-normal italic text-accent-600">under one roof.</em>
+              </>
+            }
+            lead="Patent work sits alongside engineering and commercial support, so what we file reflects what can actually be built and sold."
+          />
+          <div className="mt-14 grid border-l border-t border-line bg-white sm:grid-cols-2 lg:grid-cols-4">
+            {CAPABILITIES.map((c, i) => {
+              const Icon = CAPABILITY_ICONS[i]
+              return (
+                <Reveal
+                  key={c}
+                  delay={(i % 4) * 0.05}
+                  className="group flex min-h-[190px] flex-col justify-between border-b border-r border-line p-7 transition-colors hover:bg-paper/60"
+                >
+                  <div className="flex items-start justify-between">
+                    <Icon size={26} strokeWidth={1.5} className="text-accent-600" />
+                    <span className="font-mono text-[11px] tracking-registry text-muted">C-{String(i + 1).padStart(2, '0')}</span>
+                  </div>
+                  <h3 className="mt-8 font-serif text-xl font-medium leading-snug text-ink">{c}</h3>
+                </Reveal>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------------ Team */}
+      <section id="team" className="section-padding scroll-mt-24 bg-white">
+        <span id="partners" className="sr-only" aria-hidden />
+        <div className="container-custom">
+          <SectionHeading
+            index="05"
+            eyebrow="The team"
+            title={
+              <>
+                The people behind <em className="font-normal italic text-accent-600">your patent.</em>
+              </>
+            }
+            lead={`Engineers, scientists, researchers and IP specialists${
+              countries.length ? ` across ${countries.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''
+            }, working on your invention from first disclosure to grant.`}
+          />
+
+          {status === 'loading' && (
+            <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i}>
+                  <div className="aspect-[4/5] animate-pulse rounded-2xl bg-paper-deep" />
+                  <div className="mt-4 h-4 w-2/3 animate-pulse rounded bg-paper-deep" />
+                  <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-paper-deep" />
+                </div>
               ))}
             </div>
           )}
-        </section>
 
-        {/* CTA Section */}
-        <section className="mb-12">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="gradient-primary rounded-3xl p-12 text-center text-white shadow-xl"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Start Your Innovation Journey?</h2>
-            <p className="text-xl mb-8 text-white/90 max-w-2xl mx-auto">
-              Get in touch with our team to discuss how we can help protect and commercialize your ideas.
+          {status === 'error' && (
+            <p className="mt-14 rounded-xl border border-line bg-paper px-6 py-5 text-muted">
+              We couldn’t load the team just now. Please refresh the page, or{' '}
+              <Link to="/contact" className="text-primary underline underline-offset-2">
+                get in touch
+              </Link>
+              .
             </p>
-            <Link
-              to="/contact"
-              className="inline-flex items-center px-8 py-4 bg-white text-primary rounded-xl font-semibold hover:bg-gray-100 transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-105 text-lg"
-            >
-              Contact Us
-            </Link>
-          </motion.div>
-        </section>
+          )}
+
+          {core.length > 0 && (
+            <>
+              <Reveal>
+                <h3 className="mt-16 flex items-center gap-4 font-mono text-[11px] uppercase tracking-registry text-muted">
+                  Core team <span aria-hidden className="h-px flex-1 bg-line" />
+                </h3>
+              </Reveal>
+              <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
+                {core.map((p, i) => (
+                  <li key={p._id}>
+                    <Reveal delay={(i % 5) * 0.05}>
+                      <Link to={`/partner/${p.slug}`} className="group block focus:outline-none">
+                        <Portrait person={p} className="aspect-[4/5] ring-1 ring-line group-focus-visible:ring-2 group-focus-visible:ring-accent-500" />
+                        <p className="mt-4 font-serif text-xl font-medium leading-tight text-ink">{p.name}</p>
+                        <p className="mt-1.5 line-clamp-3 text-sm leading-snug text-muted">{cleanRole(p.role)}</p>
+                        <p className="mt-2 flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-registry text-accent-600">
+                          {p.location}
+                          <ArrowUpRight size={13} className="opacity-0 transition-opacity group-hover:opacity-100" />
+                        </p>
+                      </Link>
+                    </Reveal>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {associates.length > 0 && (
+            <>
+              <Reveal>
+                <h3 className="mt-20 flex items-center gap-4 font-mono text-[11px] uppercase tracking-registry text-muted">
+                  Associates &amp; advisors <span aria-hidden className="h-px flex-1 bg-line" />
+                </h3>
+              </Reveal>
+              <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {associates.map((p, i) => (
+                  <li key={p._id}>
+                    <Reveal delay={(i % 3) * 0.05}>
+                      <Link
+                        to={`/partner/${p.slug}`}
+                        className="group flex items-center gap-4 rounded-2xl border border-line bg-white p-4 transition hover:border-primary/25 hover:shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+                      >
+                        <Portrait person={p} avatar rounded="rounded-full" className="h-[72px] w-[72px] shrink-0 text-[0.55rem]" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-serif text-lg font-medium leading-tight text-ink">{p.name}</p>
+                          <p className="mt-1 line-clamp-2 text-sm leading-snug text-muted">{cleanRole(p.role)}</p>
+                          <p className="mt-1.5 font-mono text-[10.5px] uppercase tracking-registry text-accent-600">{p.location}</p>
+                        </div>
+                        <ArrowUpRight size={16} className="shrink-0 text-muted transition group-hover:text-primary" />
+                      </Link>
+                    </Reveal>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </section>
+
+      <CtaBand
+        title={
+          <>
+            Let’s protect what <em className="font-normal italic text-accent-600">you’re building.</em>
+          </>
+        }
+        lead="Talk to our team about your invention. We sign an NDA before you share the full details."
+      />
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- Hero mosaic */
+
+function HeroMosaic({
+  status,
+  people,
+  total,
+  countries,
+}: {
+  status: TeamState['status']
+  people: Partner[]
+  total: number
+  countries: string[]
+}) {
+  if (status === 'error' || (status === 'ready' && people.length < 3)) return <PrincipleCard />
+
+  const cols = [people.slice(0, 2), people.slice(2, 4), people.slice(4, 6)]
+  const offsets = ['lg:mt-10', 'mt-0', 'lg:mt-20']
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.9, delay: 0.15, ease: EASE }}
+      className="relative lg:pl-4"
+    >
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        {cols.map((col, ci) => (
+          <div key={ci} className={`space-y-3 sm:space-y-4 ${offsets[ci]}`}>
+            {status === 'loading'
+              ? [0, 1].map((k) => <div key={k} className="aspect-[4/5] animate-pulse rounded-2xl bg-paper-deep" />)
+              : col.map((p) => (
+                  <Link key={p._id} to={`/partner/${p.slug}`} className="group block" aria-label={p.name}>
+                    <Portrait person={p} className="aspect-[4/5] shadow-paper ring-1 ring-line" />
+                  </Link>
+                ))}
+          </div>
+        ))}
       </div>
 
-      {/* Back to Top Button */}
-      {showBackToTop && (
-        <motion.button
-          initial={{ opacity: 0, scale: 0 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0 }}
-          onClick={scrollToTop}
-          className="fixed bottom-8 right-8 w-12 h-12 bg-primary text-white rounded-full shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-200 flex items-center justify-center z-40"
-          aria-label="Back to top"
-        >
-          <ArrowUp size={24} />
-        </motion.button>
+      {status === 'ready' && (
+        <div className="mt-5 inline-block rounded-2xl border border-line bg-white/95 px-5 py-4 shadow-medium backdrop-blur sm:absolute sm:-bottom-6 sm:left-4 sm:mt-0">
+          <p className="font-serif text-2xl font-medium leading-none text-ink">
+            {total} <span className="text-lg text-muted">partners &amp; associates</span>
+          </p>
+          {countries.length > 0 && (
+            <p className="mt-2 font-mono text-[11px] uppercase tracking-registry text-accent-600">{countries.join(' · ')}</p>
+          )}
+        </div>
       )}
+    </motion.div>
+  )
+}
+
+/** Shown in place of the portraits if the team can't be loaded. */
+function PrincipleCard() {
+  return (
+    <div className="relative rounded-[1.75rem] border border-line bg-white p-10 shadow-paper sm:p-14">
+      <div aria-hidden className="bg-grid absolute inset-0 rounded-[1.75rem]" />
+      <div className="relative">
+        <p className="eyebrow">Our guiding principle</p>
+        <p className="mt-6 font-serif text-4xl font-medium leading-tight text-ink sm:text-5xl">
+          “Your Idea is Your <em className="font-normal italic text-accent-600">Property</em>™”
+        </p>
+      </div>
     </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- Founder */
+
+function Founder({ person }: { person: Partner }) {
+  const [first] = paragraphs(person.bio)
+  const intro = first ? firstSentences(first, 2) : ''
+  return (
+    <section className="relative overflow-hidden gradient-primary py-20 text-white md:py-28 lg:py-32">
+      <div aria-hidden className="bg-grid-light absolute inset-0" />
+      <div aria-hidden className="absolute -left-40 top-1/3 h-[420px] w-[420px] rounded-full bg-accent-500/10 blur-3xl" />
+
+      <div className="container-custom relative grid items-center gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <Reveal>
+          <div className="relative mx-auto max-w-sm lg:max-w-none">
+            <div aria-hidden className="absolute inset-0 translate-x-4 translate-y-4 rounded-[1.75rem] border border-accent-300/40" />
+            <Portrait person={person} mono={false} rounded="rounded-[1.75rem]" className="relative aspect-[4/5] shadow-large" />
+            <div className="absolute -bottom-5 -right-2 rounded-xl bg-accent-300 px-4 py-2.5 font-mono text-[11px] uppercase tracking-registry text-ink shadow-medium sm:-right-5">
+              Founder
+            </div>
+          </div>
+        </Reveal>
+
+        <div>
+          <Reveal>
+            <Eyebrow index="02" tone="dark">
+              Our founder
+            </Eyebrow>
+            <h2 className="mt-5 text-[2.4rem] font-medium leading-[1.05] text-white sm:text-6xl">{person.name}</h2>
+            <p className="mt-3 text-lg text-accent-300">{cleanRole(person.role)}</p>
+          </Reveal>
+
+          {intro && (
+            <Reveal delay={0.08}>
+              <p className="mt-8 max-w-2xl text-lg leading-relaxed text-white/75">{intro}</p>
+            </Reveal>
+          )}
+
+          <Reveal delay={0.14}>
+            <figure className="mt-10 border-l-2 border-accent-300 pl-6">
+              <blockquote className="font-serif text-3xl font-medium leading-snug text-white sm:text-4xl">
+                “Your Idea is Your <em className="font-normal italic text-accent-300">Property</em>™”
+              </blockquote>
+              <figcaption className="mt-3 text-sm text-white/60">Her guiding principle, and the idea EuProximaX is built on.</figcaption>
+            </figure>
+          </Reveal>
+
+          <Reveal delay={0.2}>
+            <p className="mt-10 font-mono text-[11px] uppercase tracking-registry text-white/50">Programmes she founded</p>
+            <ul className="mt-4 flex flex-wrap gap-2.5">
+              {FOUNDER_PROGRAMMES.map((p) => (
+                <li key={p} className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white/85">
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <Link
+              to={`/partner/${person.slug}`}
+              className="mt-10 inline-flex items-center gap-2 font-medium text-accent-300 transition hover:gap-3 hover:text-accent-200"
+            >
+              Read her full profile <ArrowRight size={16} />
+            </Link>
+          </Reveal>
+        </div>
+      </div>
+    </section>
   )
 }

@@ -1,213 +1,201 @@
-import { useParams, Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowLeft, MapPin, Mail, Phone } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { ArrowLeft, ArrowRight, Mail, MapPin, Phone } from 'lucide-react'
 import { fetchPartnerBySlug, Partner } from '../services/partnerService'
 import { ApiError } from '../utils/apiClient'
+import { usePageMeta } from '../hooks/usePageMeta'
+import { cleanRole, initials, isAssociate, isFounder, paragraphs, partnerImage } from '../utils/team'
+
+const EASE = [0.22, 1, 0.36, 1] as const
+
 export default function PartnerDetail() {
-    const { slug } = useParams<{ slug: string }>()
-    const [partner, setPartner] = useState<Partner | null>(null)
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
-    const [imageError, setImageError] = useState(false)
+  const { slug } = useParams<{ slug: string }>()
+  const [partner, setPartner] = useState<Partner | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [imageFailed, setImageFailed] = useState(false)
 
-    useEffect(() => {
-        const loadPartner = async () => {
-            if (!slug) {
-                setError('Invalid partner identifier')
-                setLoading(false)
-                return
-            }
-            setLoading(true)
-            setError(null)
-            try {
-                const response = await fetchPartnerBySlug(slug)
-                setPartner(response.data)
-                setImageError(false)
-            } catch (err) {
-                const apiErr = err as ApiError
-                const message = apiErr.message || 'Partner not found'
-                setError(message)
-                setPartner(null)
-            } finally {
-                setLoading(false)
-            }
-        }
-        loadPartner()
-    }, [slug])
+  usePageMeta(partner ? partner.name : 'Our team', partner ? `${partner.name}, ${cleanRole(partner.role)} at EuProximaX.` : undefined)
 
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-bg py-12 md:py-20">
-                <div className="container-custom">
-                    <div className="text-center py-20 text-gray-500">Loading partner details...</div>
-                </div>
-            </div>
-        )
+  useEffect(() => {
+    let alive = true
+    if (!slug) {
+      setError('This profile could not be found.')
+      setLoading(false)
+      return
     }
-
-    if (error || !partner) {
-        return (
-            <div className="min-h-screen bg-bg py-12 md:py-20">
-                <div className="container-custom">
-                    <div className="text-center py-20">
-                        <p className="text-rose-500 mb-4">{error || 'Partner not found'}</p>
-                        <Link
-                            to="/about#partners"
-                            className="inline-flex items-center gap-2 text-primary hover:text-primary-700"
-                        >
-                            <ArrowLeft size={20} />
-                            <span>Back to Partners</span>
-                        </Link>
-                    </div>
-                </div>
-            </div>
-        )
+    setLoading(true)
+    setError(null)
+    fetchPartnerBySlug(slug)
+      .then((res) => {
+        if (!alive) return
+        setPartner(res.data)
+        setImageFailed(false)
+      })
+      .catch((err) => {
+        if (!alive) return
+        setError((err as ApiError).message || 'This profile could not be found.')
+        setPartner(null)
+      })
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
     }
+  }, [slug])
 
+  const back = (
+    <Link to="/about#team" className="inline-flex items-center gap-2 text-sm font-medium text-muted transition hover:text-primary">
+      <ArrowLeft size={16} /> Back to the team
+    </Link>
+  )
+
+  if (loading) {
     return (
-        <div className="min-h-screen bg-bg py-12 md:py-20">
-            <div className="container-custom">
-                {/* Back Button */}
-                <Link
-                    to="/about#partners"
-                    className="inline-flex items-center gap-2 text-gray-600 hover:text-primary transition-colors mb-8"
-                >
-                    <ArrowLeft size={20} />
-                    <span>Back to Partners</span>
-                </Link>
-
-                <div className="max-w-4xl mx-auto">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="bg-card rounded-3xl shadow-xl overflow-hidden"
-                    >
-                        {/* Header Section */}
-                        <div className="bg-gradient-to-br from-primary to-secondary p-8 md:p-12 text-white">
-                            <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
-                                {/* Profile Photo */}
-                                <div className="w-32 h-32 md:w-40 md:h-40 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white/30 flex items-center justify-center text-5xl md:text-6xl shadow-xl overflow-hidden">
-                                    {partner.image && !imageError ? (
-                                        <img
-                                            src={partner.image.startsWith('http') ? partner.image : `${import.meta.env.VITE_API_URL || ''}${partner.image}`}
-                                            alt={partner.name}
-                                            className="w-full h-full rounded-full object-cover"
-                                            onError={() => setImageError(true)}
-                                        />
-                                    ) : (
-                                        <span className="text-5xl md:text-6xl">👤</span>
-                                    )}
-                                </div>
-
-                                {/* Name and Role */}
-                                <div className="flex-1 text-center md:text-left">
-                                    <h1 className="text-3xl md:text-4xl font-bold mb-2">{partner.name}</h1>
-                                    <div className="flex items-center justify-center md:justify-start gap-2 mb-3">
-                                        <MapPin size={18} />
-                                        <span className="text-white/90">{partner.location}</span>
-                                    </div>
-                                    <p className="text-xl text-white/90">{partner.role}</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Content Section */}
-                        <div className="p-8 md:p-12">
-                            {/* Bio */}
-                            {partner.bio && (
-                                <div className="mb-8">
-                                    <h2 className="text-2xl font-bold text-text mb-4">About</h2>
-                                    <div className="text-gray-700 leading-relaxed text-lg space-y-4">
-                                        {partner.bio.split('\n\n').map((paragraph, index) => (
-                                            <p key={index}>{paragraph}</p>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Expertise */}
-                            {partner.expertise && partner.expertise.length > 0 && (
-                                <div className="mb-8">
-                                    <h2 className="text-2xl font-bold text-text mb-4">Areas of Expertise</h2>
-                                    <div className="flex flex-wrap gap-3">
-                                        {partner.expertise.map((area, index) => (
-                                            <span
-                                                key={index}
-                                                className="px-4 py-2 bg-primary/10 text-primary rounded-full font-medium"
-                                            >
-                                                {area}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Contact Information */}
-                            <div className="border-t border-gray-200 pt-8">
-                                <h2 className="text-2xl font-bold text-text mb-6">Contact Information</h2>
-                                <div className="space-y-4">
-                                    {partner.email && (
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                                                <Mail className="text-primary" size={20} />
-                                            </div>
-                                            <div>
-                                                <p className="text-sm text-gray-600">Email</p>
-                                                <a
-                                                    href={`mailto:${partner.email}`}
-                                                    className="text-primary font-medium hover:underline"
-                                                >
-                                                    {partner.email}
-                                                </a>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {partner.phone && (
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                                                <Phone className="text-primary" size={20} />
-                                            </div>
-                                            <div>
-                                                <p className="text-sm text-gray-600">Phone</p>
-                                                <a
-                                                    href={`tel:${partner.phone}`}
-                                                    className="text-primary font-medium hover:underline"
-                                                >
-                                                    {partner.phone}
-                                                </a>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                                            <MapPin className="text-primary" size={20} />
-                                        </div>
-                                        <div>
-                                            <p className="text-sm text-gray-600">Location</p>
-                                            <p className="text-text font-medium">{partner.location}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* CTA */}
-                            <div className="mt-8 pt-8 border-t border-gray-200">
-                                <Link
-                                    to="/contact"
-                                    className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl font-semibold hover:bg-primary/90 transition-colors"
-                                >
-                                    <Mail size={20} />
-                                    Contact {partner.name.split(' ')[0]}
-                                </Link>
-                            </div>
-                        </div>
-                    </motion.div>
-                </div>
+      <section className="bg-paper py-16 md:py-24">
+        <div className="container-custom">
+          {back}
+          <div className="mt-10 grid gap-12 lg:grid-cols-[0.75fr_1.25fr]">
+            <div className="aspect-[4/5] animate-pulse rounded-[1.75rem] bg-paper-deep" />
+            <div className="space-y-4 pt-6">
+              <div className="h-4 w-32 animate-pulse rounded bg-paper-deep" />
+              <div className="h-12 w-2/3 animate-pulse rounded bg-paper-deep" />
+              <div className="h-4 w-1/2 animate-pulse rounded bg-paper-deep" />
+              <div className="h-32 w-full animate-pulse rounded bg-paper-deep" />
             </div>
+          </div>
         </div>
+      </section>
     )
-}
+  }
 
+  if (error || !partner) {
+    return (
+      <section className="bg-paper py-24 md:py-32">
+        <div className="container-custom text-center">
+          <p className="font-serif text-3xl text-ink">Profile not found</p>
+          <p className="mt-3 text-muted">{error || 'This profile could not be found.'}</p>
+          <div className="mt-8">{back}</div>
+        </div>
+      </section>
+    )
+  }
+
+  const src = partnerImage(partner)
+  const bio = paragraphs(partner.bio)
+  const group = isFounder(partner) ? 'Founder' : isAssociate(partner) ? 'Associates & advisors' : 'Core team'
+
+  return (
+    <div>
+      <section className="relative overflow-hidden bg-paper">
+        <div aria-hidden className="bg-grid absolute inset-0" />
+        <div className="container-custom relative pb-20 pt-10 md:pb-28 md:pt-14">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-registry text-muted">
+            <Link to="/about" className="hover:text-primary">
+              About
+            </Link>
+            <span aria-hidden>/</span>
+            <Link to="/about#team" className="hover:text-primary">
+              Team
+            </Link>
+            <span aria-hidden>/</span>
+            <span className="text-ink">{partner.name}</span>
+          </nav>
+
+          <div className="mt-10 grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20">
+            {/* Portrait + contact */}
+            <motion.aside
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: EASE }}
+              className="lg:sticky lg:top-32 lg:self-start"
+            >
+              <div className="relative mx-auto max-w-sm lg:max-w-none">
+                <div aria-hidden className="absolute inset-0 translate-x-3 translate-y-3 rounded-[1.75rem] border border-accent-500/30" />
+                <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-paper-deep shadow-paper ring-1 ring-line">
+                  {src && !imageFailed ? (
+                    <img src={src} alt={partner.name} onError={() => setImageFailed(true)} className="h-full w-full object-cover object-top" />
+                  ) : (
+                    <div className="gradient-primary flex h-full w-full items-center justify-center">
+                      <div aria-hidden className="bg-grid-light absolute inset-0" />
+                      <span className="relative font-serif text-7xl font-medium text-accent-300">{initials(partner.name)}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <ul className="mx-auto mt-10 max-w-sm space-y-4 text-sm lg:max-w-none">
+                <li className="flex items-center gap-3">
+                  <MapPin size={16} className="shrink-0 text-accent-600" />
+                  <span className="text-ink">{partner.location}</span>
+                </li>
+                {partner.email && (
+                  <li className="flex items-center gap-3">
+                    <Mail size={16} className="shrink-0 text-accent-600" />
+                    <a href={`mailto:${partner.email}`} className="text-primary underline-offset-2 hover:underline">
+                      {partner.email}
+                    </a>
+                  </li>
+                )}
+                {partner.phone && (
+                  <li className="flex items-center gap-3">
+                    <Phone size={16} className="shrink-0 text-accent-600" />
+                    <a href={`tel:${partner.phone.replace(/\s+/g, '')}`} className="text-primary underline-offset-2 hover:underline">
+                      {partner.phone}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </motion.aside>
+
+            {/* Profile */}
+            <motion.article
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.1, ease: EASE }}
+            >
+              <p className="eyebrow flex items-center gap-3">
+                <span aria-hidden className="h-px w-8 bg-accent-500/60" />
+                {group}
+              </p>
+              <h1 className="mt-5 text-[2.6rem] font-medium leading-[1.04] tracking-[-0.015em] text-ink sm:text-6xl">{partner.name}</h1>
+              <p className="mt-4 text-xl leading-snug text-accent-700">{cleanRole(partner.role)}</p>
+
+              {bio.length > 0 && (
+                <div className="mt-10 space-y-5 border-t border-line pt-10 text-lg leading-relaxed text-ink/80">
+                  {bio.map((para, i) => (
+                    <p key={i} className={i === 0 ? 'text-xl leading-relaxed text-ink' : ''}>
+                      {para}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {partner.expertise && partner.expertise.length > 0 && (
+                <div className="mt-12">
+                  <h2 className="font-mono text-[11px] uppercase tracking-registry text-muted">Areas of expertise</h2>
+                  <ul className="mt-5 flex flex-wrap gap-2.5">
+                    {partner.expertise.map((area) => (
+                      <li key={area} className="rounded-full border border-line bg-white px-4 py-2 text-sm text-ink">
+                        {area}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-14 flex flex-col gap-3 border-t border-line pt-10 sm:flex-row">
+                <Link to="/consultation" className="btn-primary px-7 py-4">
+                  Book a consultation <ArrowRight size={16} />
+                </Link>
+                <Link to="/about#team" className="btn-secondary px-7 py-4">
+                  Meet the rest of the team
+                </Link>
+              </div>
+            </motion.article>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}

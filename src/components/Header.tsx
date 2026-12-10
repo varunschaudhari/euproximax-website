@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, ArrowUpRight, ChevronDown, Mail, Menu, Phone, X } from 'lucide-react'
 import { CONTACT } from '../content/site'
 import { ENGINEERING_SERVICES, PATENT_SERVICE_LINK } from '../content/services'
+import { useInsightsContent, visibleInsights } from '../hooks/useInsightsContent'
 
 type MenuId = 'services' | 'insights'
 
@@ -39,6 +40,7 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false)
   const closeTimer = useRef<number>()
   const location = useLocation()
+  const insightsContent = useInsightsContent()
 
   // Close menus on navigation
   useEffect(() => {
@@ -81,6 +83,7 @@ export default function Header() {
   }
 
   const servicesActive = location.pathname.startsWith('/services') && location.pathname !== PATENT_SERVICE_LINK.path
+  const insights = visibleInsights(INSIGHTS, insightsContent)
   const insightsActive = INSIGHTS.some((i) => location.pathname.startsWith(i.to))
 
   const dropdownTrigger = (id: MenuId, label: string, active: boolean) => (
@@ -210,7 +213,7 @@ export default function Header() {
                 {menu === 'insights' && (
                   <motion.div id="menu-insights" {...panelMotion} className="absolute left-0 top-full w-[320px] pt-3">
                     <ul className="rounded-2xl border border-line bg-white p-2 shadow-large">
-                      {INSIGHTS.map((i) => (
+                      {insights.map((i) => (
                         <li key={i.to}>
                           <Link to={i.to} className="block rounded-xl p-3 transition-colors hover:bg-paper">
                             <span className="block text-sm font-semibold text-ink">{i.name}</span>
@@ -287,7 +290,7 @@ export default function Header() {
                 <div>
                   <p className="eyebrow">Company</p>
                   <ul className="mt-3 divide-y divide-line border-y border-line">
-                    {[{ to: '/about', name: 'About' }, ...INSIGHTS, { to: '/contact', name: 'Contact' }].map((l) => (
+                    {[{ to: '/about', name: 'About' }, ...insights, { to: '/contact', name: 'Contact' }].map((l) => (
                       <li key={l.to}>
                         <Link to={l.to} className="flex items-center justify-between py-3.5 text-ink">
                           {l.name} <ArrowRight size={15} className="text-muted" />

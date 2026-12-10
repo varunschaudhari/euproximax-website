@@ -117,6 +117,13 @@ export default function EventGallery() {
     })
   }, [events, searchQuery, selectedCategory])
 
+  // Hide the whole "Upcoming events" block when nothing is scheduled (search filters aside),
+  // so visitors land on past events instead of an empty list.
+  const hasUpcoming = useMemo(
+    () => events.some((e) => e.status === 'Published' && new Date(e.startDate) >= new Date()),
+    [events]
+  )
+
   const filteredPastEvents = useMemo(() => {
     return events.filter((event) => {
       // Show past events: Completed status OR Published events with endDate < now
@@ -248,7 +255,8 @@ export default function EventGallery() {
         </div>
       </section>
 
-      {/* Upcoming Events Section */}
+      {/* Upcoming Events Section (only when something is scheduled) */}
+      {(loading || hasUpcoming) && (
       <section className="py-20">
         <div className="container-custom">
           <motion.div
@@ -395,6 +403,7 @@ export default function EventGallery() {
           )}
         </div>
       </section>
+      )}
 
       {/* Past Events Section */}
       <section className="py-20 bg-gradient-to-br from-secondary/5 via-bg to-primary/5">

@@ -3,6 +3,7 @@ import { ArrowUpRight, Linkedin, Mail, MapPin, Phone } from 'lucide-react'
 import { CONTACT } from '../content/site'
 import { ENGINEERING_SERVICES } from '../content/services'
 import { handleImageError } from '../utils/imageErrorHandler'
+import { useInsightsContent, visibleInsights } from '../hooks/useInsightsContent'
 
 type FooterLink = { to: string; label: string; external?: boolean }
 
@@ -50,6 +51,7 @@ const LEGAL: FooterLink[] = [
 ]
 
 export default function Footer() {
+  const insightsContent = useInsightsContent()
   return (
     <footer className="mt-auto bg-primary-950 text-white/65">
       <div className="container-custom">
@@ -108,7 +110,7 @@ export default function Footer() {
               <div key={col.title}>
                 <p className="font-mono text-[10px] uppercase tracking-registry text-accent-300">{col.title}</p>
                 <ul className="mt-5 space-y-3 text-sm">
-                  {col.links.map((l) => (
+                  {visibleInsights(col.links, insightsContent).map((l) => (
                     <li key={l.to}>
                       {l.external ? (
                         <a href={l.to} className="inline-flex items-center gap-1 hover:text-white">
